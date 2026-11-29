@@ -4,7 +4,6 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
-import { Crown } from "lucide-react";
 import ResumeThumbnail from "./resume-templates/ResumeThumbnail";
 import {
   RESUME_TEMPLATES,
@@ -56,11 +55,10 @@ export default function TemplateSelector({
                   </button>
                   <div className="mb-1 flex items-center justify-between gap-2">
                     <h3 className="font-semibold">{template.label}</h3>
-                    {template.isPremium && (
-                      <Badge variant="secondary" className="gap-1">
-                        <Crown className="h-3 w-3 text-primary" /> Premium · Free now
-                      </Badge>
-                    )}
+                    <div className="flex gap-1">
+                      {template.atsSafe && <Badge variant="secondary">ATS-friendly</Badge>}
+                      {template.photo && <Badge variant="outline">Photo</Badge>}
+                    </div>
                   </div>
                   <p className="text-sm text-muted-foreground mb-3">{template.description}</p>
                   <div className="flex gap-2">

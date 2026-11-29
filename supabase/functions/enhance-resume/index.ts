@@ -1,378 +1,240 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { requireUser } from "../_shared/auth.ts";
+import { AIProviderError, chat, cleanLine, friendlyAIError, parseJSON } from "../_shared/ai.ts";
 
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-// Initialize Supabase client for logging
-function getSupabaseClient() {
-  const supabaseUrl = Deno.env.get('SUPABASE_URL');
-  const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if (supabaseUrl && supabaseKey) {
-    return createClient(supabaseUrl, supabaseKey);
-  }
-  return null;
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+function admin() {
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  return url && key ? createClient(url, key) : null;
 }
 
 // Admin-controlled settings for the AI resume builder
 const SETTING_DEFAULTS: Record<string, string> = {
-  resume_ai_enabled: 'true',
-  resume_ai_summary_enabled: 'true',
-  resume_ai_skills_enabled: 'true',
-  resume_ai_experience_enabled: 'true',
-  resume_ai_cover_letter_enabled: 'true',
-  resume_ai_model: 'deepseek-chat',
-  resume_ai_daily_limit: '20',
+  resume_ai_enabled: "true",
+  resume_ai_summary_enabled: "true",
+  resume_ai_skills_enabled: "true",
+  resume_ai_experience_enabled: "true",
+  resume_ai_cover_letter_enabled: "true",
+  resume_ai_model: "deepseek-chat",
+  resume_ai_daily_limit: "20",
 };
 
-async function getResumeAISettings(): Promise<Record<string, string>> {
-  const supabase = getSupabaseClient();
-  if (!supabase) return { ...SETTING_DEFAULTS };
+async function getSettings(): Promise<Record<string, string>> {
+  const db = admin();
+  const merged = { ...SETTING_DEFAULTS };
+  if (!db) return merged;
   try {
-    const { data } = await supabase
-      .from('admin_settings')
-      .select('key, value')
-      .like('key', 'resume_ai_%');
-    const merged = { ...SETTING_DEFAULTS };
+    const { data } = await db.from("admin_settings").select("key, value").like("key", "resume_ai_%");
     (data || []).forEach((row: { key: string; value: string | null }) => {
       if (row.value) merged[row.key] = row.value;
     });
-    return merged;
-  } catch (_error) {
-    return { ...SETTING_DEFAULTS };
-  }
+  } catch (_e) { /* defaults */ }
+  return merged;
 }
 
-function settingKeyForType(type: string): string | null {
-  switch (type) {
-    case 'summary': return 'resume_ai_summary_enabled';
-    case 'skills': return 'resume_ai_skills_enabled';
-    case 'work_experience': return 'resume_ai_experience_enabled';
-    case 'cover_letter': return 'resume_ai_cover_letter_enabled';
-    default: return null;
-  }
-}
+const FEATURE_KEY: Record<string, string> = {
+  summary: "resume_ai_summary_enabled",
+  skills: "resume_ai_skills_enabled",
+  work_experience: "resume_ai_experience_enabled",
+  cover_letter: "resume_ai_cover_letter_enabled",
+};
 
-async function getUserId(req: Request): Promise<string | null> {
-  const supabase = getSupabaseClient();
-  const authHeader = req.headers.get('Authorization');
-  if (!supabase || !authHeader) return null;
-  try {
-    const { data } = await supabase.auth.getUser(authHeader.replace('Bearer ', ''));
-    return data.user?.id ?? null;
-  } catch (_error) {
-    return null;
-  }
-}
-
-async function countTodayUsage(userId: string): Promise<number> {
-  const supabase = getSupabaseClient();
-  if (!supabase) return 0;
-  const startOfDay = new Date();
-  startOfDay.setUTCHours(0, 0, 0, 0);
-  const { count } = await supabase
-    .from('ai_agent_logs')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', userId)
-    .eq('status', 'success')
-    .like('content_type', 'resume_%')
-    .gte('created_at', startOfDay.toISOString());
+async function usedToday(userId: string): Promise<number> {
+  const db = admin();
+  if (!db) return 0;
+  const start = new Date();
+  start.setUTCHours(0, 0, 0, 0);
+  const { count } = await db
+    .from("ai_agent_logs")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("status", "success")
+    .like("content_type", "resume_%")
+    .gte("created_at", start.toISOString());
   return count || 0;
 }
 
-// Log API call to database
-async function logAPICall(params: {
-  agentType: string;
-  contentType: string;
-  promptTokens: number;
-  completionTokens: number;
-  cost: number;
-  durationMs: number;
-  status: 'success' | 'failed';
-  errorMessage?: string;
-  requestPreview?: string;
-  responsePreview?: string;
-  userId?: string | null;
+async function log(p: {
+  provider: string; type: string; status: "success" | "failed"; durationMs: number;
+  promptTokens?: number; completionTokens?: number; error?: string; request?: string; response?: string; userId: string;
 }) {
-  const supabase = getSupabaseClient();
-  if (!supabase) return;
-
+  const db = admin();
+  if (!db) return;
+  const pt = p.promptTokens || 0, ct = p.completionTokens || 0;
+  // DeepSeek list price: $0.27/1M input, $1.10/1M output (close enough for both providers)
+  const cost = (pt / 1e6) * 0.27 + (ct / 1e6) * 1.1;
   try {
-    await supabase.from('ai_agent_logs').insert({
-      agent_type: params.agentType,
-      content_type: params.contentType,
-      prompt_tokens: params.promptTokens,
-      completion_tokens: params.completionTokens,
-      total_tokens: params.promptTokens + params.completionTokens,
-      cost: params.cost,
-      duration_ms: params.durationMs,
-      status: params.status,
-      error_message: params.errorMessage,
-      request_preview: params.requestPreview?.substring(0, 500),
-      response_preview: params.responsePreview?.substring(0, 500),
-      user_id: params.userId ?? null,
+    await db.from("ai_agent_logs").insert({
+      agent_type: p.provider, content_type: `resume_${p.type}`,
+      prompt_tokens: pt, completion_tokens: ct, total_tokens: pt + ct, cost,
+      duration_ms: p.durationMs, status: p.status, error_message: p.error ?? null,
+      request_preview: p.request?.slice(0, 500), response_preview: p.response?.slice(0, 500), user_id: p.userId,
     });
-  } catch (error) {
-    console.error('Failed to log API call:', error);
+  } catch (e) {
+    console.error("Failed to log AI call:", e);
   }
 }
 
-// Calculate cost based on tokens - now using DeepSeek pricing
-function calculateCost(promptTokens: number, completionTokens: number): number {
-  // DeepSeek pricing: $0.07/1M input, $0.14/1M output
-  const inputCost = (promptTokens / 1000000) * 0.07;
-  const outputCost = (completionTokens / 1000000) * 0.14;
-  return inputCost + outputCost;
+interface Ctx {
+  full_name?: string;
+  headline?: string;
+  summary?: string;
+  position?: string;
+  company?: string;
+  description?: string;
+  achievements?: string[];
+  experience?: { position?: string; company?: string; start_date?: string; end_date?: string; description?: string }[];
+  education?: { degree?: string; field?: string; institution?: string }[];
+  skills?: string[];
+  target_role?: string;
 }
 
-serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
+const str = (v: unknown, max = 1500) => String(v ?? "").slice(0, max).trim();
+
+function describe(ctx: Ctx): string {
+  const lines: string[] = [];
+  if (ctx.headline) lines.push(`Headline: ${str(ctx.headline, 120)}`);
+  if (ctx.target_role) lines.push(`Target role: ${str(ctx.target_role, 120)}`);
+  (ctx.experience || []).slice(0, 6).forEach((e) => {
+    lines.push(`Job: ${str(e.position, 120)} at ${str(e.company, 120)} (${str(e.start_date, 20)} to ${str(e.end_date, 20) || "present"}). ${str(e.description, 600)}`);
+  });
+  (ctx.education || []).slice(0, 4).forEach((e) => lines.push(`Education: ${str(e.degree, 80)} ${str(e.field, 80)}, ${str(e.institution, 120)}`));
+  if (ctx.skills?.length) lines.push(`Skills: ${ctx.skills.slice(0, 30).map((s) => str(s, 60)).join(", ")}`);
+  if (ctx.summary) lines.push(`Current summary: ${str(ctx.summary, 800)}`);
+  return lines.join("\n");
+}
+
+const RULES = `Rules:
+- Use only facts that appear in the candidate's information. Never invent employers, numbers, percentages, team sizes or results.
+- If a number would make a point stronger but none is given, write the point without one.
+- Plain, specific, confident language. Start bullets with a strong past-tense verb (present tense for a current job).
+- No buzzwords like "results-driven", "synergy", "dynamic", "passionate". No first person ("I", "my").
+- No markdown, no emojis, no headings.`;
+
+function prompts(type: string, ctx: Ctx, text: string, lang: "en" | "sq") {
+  const language = lang === "sq"
+    ? "Write in standard Albanian (gjuha shqipe), with correct ë and ç."
+    : "Write in clear international English.";
+  const info = describe(ctx) || text;
+  switch (type) {
+    case "summary":
+      return {
+        system: `You are an expert CV writer for the Albanian and European job market. ${language}\n${RULES}\nReturn JSON: {"summary": string}. The summary is 2 to 3 sentences, 40 to 70 words.`,
+        user: `Write a professional summary for this candidate.\n\n${info}`,
+      };
+    case "work_experience": {
+      const job = [
+        `Position: ${str(ctx.position, 120)}`,
+        `Company: ${str(ctx.company, 120)}`,
+        ctx.description ? `What the candidate wrote: ${str(ctx.description, 1500)}` : "",
+        ctx.achievements?.length ? `Existing bullets: ${ctx.achievements.map((a) => str(a, 300)).join(" | ")}` : "",
+      ].filter(Boolean).join("\n") || text;
+      return {
+        system: `You are an expert CV writer for the Albanian and European job market. ${language}\n${RULES}\nReturn JSON: {"bullets": string[]} with 3 to 5 bullets, each one line of 8 to 22 words.`,
+        user: `Rewrite this job as strong CV bullet points. Keep every fact the candidate gave.\n\n${job}${ctx.headline ? `\nCandidate headline: ${str(ctx.headline, 120)}` : ""}`,
+      };
+    }
+    case "skills":
+      return {
+        system: `You are a career advisor for the Albanian and European job market. ${language}\n${RULES}\nReturn JSON: {"skills": string[]} with 8 to 12 short skill names (1 to 4 words each), most relevant first. Do not repeat skills the candidate already lists.`,
+        user: `Suggest skills for this candidate.\n\n${info}`,
+      };
+    case "cover_letter":
+      return {
+        system: `You are a professional cover letter writer. ${language}\n${RULES}\nReturn JSON: {"letter": string}, 180 to 260 words, paragraphs separated by a blank line.`,
+        user: `Write a cover letter.\n\n${info}\n${text}`,
+      };
+    default:
+      return null;
+  }
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  const started = Date.now();
+
+  const auth = await requireUser(req);
+  if (!auth.ok) return auth.response;
+  const userId = auth.userId as string;
+
+  let body: { type?: string; text?: string; context?: Ctx; language?: string };
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "Invalid request" }, 400);
+  }
+  const type = String(body.type || "");
+  const lang: "en" | "sq" = body.language === "sq" ? "sq" : "en";
+  const ctx: Ctx = body.context && typeof body.context === "object" ? body.context : {};
+  const text = str(body.text, 3000);
+
+  const settings = await getSettings();
+  if (settings.resume_ai_enabled !== "true") {
+    return json({ error: "AI resume features are currently turned off." }, 403);
+  }
+  if (FEATURE_KEY[type] && settings[FEATURE_KEY[type]] !== "true") {
+    return json({ error: "This AI feature is currently turned off." }, 403);
+  }
+  const limit = parseInt(settings.resume_ai_daily_limit || "0", 10);
+  if (limit > 0 && (await usedToday(userId)) >= limit) {
+    return json({
+      error: lang === "sq"
+        ? `Ke arritur limitin ditor prej ${limit} përdorimesh të AI. Provo përsëri nesër.`
+        : `You have reached your daily limit of ${limit} AI generations. Please try again tomorrow.`,
+    }, 429);
   }
 
-  const startTime = Date.now();
+  const p = prompts(type, ctx, text, lang);
+  if (!p) return json({ error: "Unknown AI request type" }, 400);
 
   try {
-    const { text, type, targetRole, industry } = await req.json();
+    const r = await chat({ system: p.system, user: p.user, model: settings.resume_ai_model, json: true, maxTokens: 900 });
+    const out = parseJSON<Record<string, unknown>>(r.content);
 
-    const settings = await getResumeAISettings();
-    const userId = await getUserId(req);
-
-    if (settings.resume_ai_enabled !== 'true') {
-      return new Response(
-        JSON.stringify({ error: "AI resume features are currently disabled by the administrator." }),
-        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    const featureKey = settingKeyForType(type);
-    if (featureKey && settings[featureKey] !== 'true') {
-      return new Response(
-        JSON.stringify({ error: "This AI feature is currently disabled by the administrator." }),
-        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    const dailyLimit = parseInt(settings.resume_ai_daily_limit || '0', 10);
-    if (userId && dailyLimit > 0) {
-      const used = await countTodayUsage(userId);
-      if (used >= dailyLimit) {
-        return new Response(
-          JSON.stringify({
-            error: `You have reached your daily limit of ${dailyLimit} AI generations. Please try again tomorrow.`,
-          }),
-          { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-    }
-
-    const DEEPSEEK_API_KEY = Deno.env.get("DEEPSEEK_API_KEY");
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-
-    const configuredModel = settings.resume_ai_model || 'deepseek-chat';
-    // Honour the admin-selected model, falling back to whichever key exists
-    const useDeepSeek = configuredModel.startsWith('deepseek')
-      ? !!DEEPSEEK_API_KEY
-      : !LOVABLE_API_KEY && !!DEEPSEEK_API_KEY;
-
-    if (!DEEPSEEK_API_KEY && !LOVABLE_API_KEY) {
-      throw new Error("No AI API key is configured");
-    }
-
-    let systemPrompt = "";
-    let userPrompt = "";
-    const contentType = `resume_${type}`;
-
-    // Enhanced prompts with human-style writing instructions
-    const humanStyleInstructions = `
-Write in a natural, professional voice that sounds human:
-- Use varied sentence structures
-- Be specific and quantify achievements when possible
-- Use strong action verbs
-- Avoid generic phrases and buzzwords
-- Make it sound like a real professional wrote it`;
-
-    if (type === "work_experience") {
-      systemPrompt = `You are an expert resume writer. Generate 3-5 professional, action-oriented bullet points for the given work experience. Use strong action verbs and quantify achievements where possible. ${humanStyleInstructions}`;
-      userPrompt = `Job title and description: ${text}
-${targetRole ? `Target role: ${targetRole}` : ''}
-${industry ? `Industry: ${industry}` : ''}
-
-Generate professional bullet points that highlight achievements and responsibilities. Focus on measurable impact.`;
+    let result: Record<string, unknown> = {};
+    if (type === "summary") {
+      const summary = cleanLine(String(out.summary ?? ""));
+      if (!summary) throw new Error("empty summary");
+      result = { summary, enhancedText: summary };
+    } else if (type === "work_experience") {
+      const bullets = (Array.isArray(out.bullets) ? out.bullets : []).map((b) => cleanLine(String(b))).filter(Boolean).slice(0, 6);
+      if (!bullets.length) throw new Error("no bullets");
+      result = { bullets, enhancedText: bullets.join("\n") };
     } else if (type === "skills") {
-      systemPrompt = `You are a career advisor. Based on the job title provided, suggest 8-12 relevant technical and soft skills that would be valuable for this role. ${humanStyleInstructions}`;
-      userPrompt = `Job title: ${text}
-${targetRole ? `Target role: ${targetRole}` : ''}
-${industry ? `Industry: ${industry}` : ''}
-
-Suggest relevant skills that are in-demand for this role in the current job market.`;
-    } else if (type === "summary") {
-      systemPrompt = `You are a professional resume writer. Create a compelling 2-3 sentence professional summary based on the candidate's information. ${humanStyleInstructions}`;
-      userPrompt = `Candidate info: ${text}
-${targetRole ? `Target role: ${targetRole}` : ''}
-${industry ? `Industry: ${industry}` : ''}
-
-Write a professional summary that highlights their unique value proposition.`;
-    } else if (type === "ats_optimize") {
-      systemPrompt = `You are an ATS (Applicant Tracking System) expert. Review the resume content and provide 3-5 specific suggestions to improve ATS compatibility and keyword optimization. ${humanStyleInstructions}`;
-      userPrompt = `Resume content: ${text}
-${targetRole ? `Target role: ${targetRole}` : ''}
-${industry ? `Industry: ${industry}` : ''}
-
-Provide ATS optimization suggestions with specific keywords to include.`;
+      const have = new Set((ctx.skills || []).map((s) => s.toLowerCase().trim()));
+      const skills = (Array.isArray(out.skills) ? out.skills : [])
+        .map((s) => cleanLine(String(s)).replace(/[.;]$/, ""))
+        .filter((s) => s && s.length <= 40 && !have.has(s.toLowerCase()))
+        .slice(0, 12);
+      if (!skills.length) throw new Error("no skills");
+      result = { skills, enhancedText: skills.join(", ") };
     } else if (type === "cover_letter") {
-      systemPrompt = `You are a professional cover letter writer. Create a compelling, personalized cover letter that showcases the candidate's fit for the role. ${humanStyleInstructions}`;
-      userPrompt = `Candidate info: ${text}
-${targetRole ? `Target role: ${targetRole}` : ''}
-${industry ? `Industry: ${industry}` : ''}
-
-Write a cover letter that's engaging and shows genuine interest in the role.`;
-    } else if (type === "full_resume") {
-      systemPrompt = `You are an expert resume writer. Create a comprehensive, ATS-optimized resume based on the provided information. Format in clean, structured sections. ${humanStyleInstructions}`;
-      userPrompt = `Candidate info: ${text}
-${targetRole ? `Target role: ${targetRole}` : ''}
-${industry ? `Industry: ${industry}` : ''}
-
-Create a complete resume with Summary, Experience, Skills, and Education sections.`;
+      const letter = String(out.letter ?? "").replace(/\*\*/g, "").trim();
+      if (!letter) throw new Error("empty letter");
+      result = { letter, enhancedText: letter };
     }
 
-    let response;
-    let agentType: string;
-
-    if (useDeepSeek) {
-      agentType = 'deepseek';
-      response = await fetch("https://api.deepseek.com/chat/completions", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${DEEPSEEK_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: configuredModel.startsWith('deepseek') ? configuredModel : 'deepseek-chat',
-          messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: userPrompt }
-          ],
-          temperature: 0.7,
-          max_tokens: 1500,
-        }),
-      });
-    } else {
-      agentType = 'lovable';
-      response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${LOVABLE_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: configuredModel.startsWith('google/') ? configuredModel : 'google/gemini-2.5-flash',
-          messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: userPrompt }
-          ],
-        }),
-      });
-    }
-
-    const durationMs = Date.now() - startTime;
-
-    if (!response.ok) {
-      if (response.status === 429) {
-        await logAPICall({
-          agentType,
-          contentType,
-          promptTokens: 0,
-          completionTokens: 0,
-          cost: 0,
-          durationMs,
-          status: 'failed',
-          errorMessage: 'Rate limit exceeded',
-          requestPreview: userPrompt,
-          userId,
-        });
-        return new Response(
-          JSON.stringify({ error: "Rate limit exceeded. Please try again later." }),
-          { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-      if (response.status === 402) {
-        await logAPICall({
-          agentType,
-          contentType,
-          promptTokens: 0,
-          completionTokens: 0,
-          cost: 0,
-          durationMs,
-          status: 'failed',
-          errorMessage: 'AI credits exhausted',
-          requestPreview: userPrompt,
-          userId,
-        });
-        return new Response(
-          JSON.stringify({ error: "AI credits exhausted. Please add credits to your workspace." }),
-          { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-      const errorText = await response.text();
-      console.error("AI gateway error:", response.status, errorText);
-      
-      await logAPICall({
-        agentType,
-        contentType,
-        promptTokens: 0,
-        completionTokens: 0,
-        cost: 0,
-        durationMs,
-        status: 'failed',
-        errorMessage: errorText,
-        requestPreview: userPrompt,
-        userId,
-      });
-      
-      throw new Error("Failed to enhance resume content");
-    }
-
-    const data = await response.json();
-    const enhancedText = data.choices[0].message.content;
-    const usage = data.usage || { prompt_tokens: 0, completion_tokens: 0 };
-
-    // Log successful API call
-    await logAPICall({
-      agentType,
-      contentType,
-      promptTokens: usage.prompt_tokens || Math.ceil(userPrompt.length / 4),
-      completionTokens: usage.completion_tokens || Math.ceil(enhancedText.length / 4),
-      cost: calculateCost(
-        usage.prompt_tokens || Math.ceil(userPrompt.length / 4),
-        usage.completion_tokens || Math.ceil(enhancedText.length / 4)
-      ),
-      durationMs,
-      status: 'success',
-      requestPreview: userPrompt,
-      userId,
-      responsePreview: enhancedText,
+    await log({
+      provider: r.provider, type, status: "success", durationMs: Date.now() - started,
+      promptTokens: r.usage.prompt_tokens, completionTokens: r.usage.completion_tokens,
+      request: p.user, response: r.content, userId,
     });
-
-    return new Response(
-      JSON.stringify({ 
-        enhancedText,
-        usage: {
-          prompt_tokens: usage.prompt_tokens,
-          completion_tokens: usage.completion_tokens,
-          total_tokens: (usage.prompt_tokens || 0) + (usage.completion_tokens || 0)
-        }
-      }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
-  } catch (error) {
-    const durationMs = Date.now() - startTime;
-    console.error("Error in enhance-resume function:", error);
-    return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : "Unknown error" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return json(result);
+  } catch (e) {
+    const provider = e instanceof AIProviderError ? e.provider : "unknown";
+    await log({
+      provider, type, status: "failed", durationMs: Date.now() - started,
+      error: e instanceof Error ? e.message : String(e), request: p.user, userId,
+    });
+    const status = e instanceof AIProviderError && e.status === 429 ? 429 : 503;
+    return json({ error: friendlyAIError(e, lang) }, status);
   }
 });

@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { RESUME_TEMPLATES } from "@/components/resume-templates/registry";
 import { Loader2, Sparkles, Palette, FileText } from "lucide-react";
 import {
   useResumeAISettings,
@@ -91,23 +92,19 @@ export default function AdminResumeBuilder() {
   const { data: resumeStats } = useQuery({
     queryKey: ["resume-builder-stats"],
     queryFn: async () => {
-      const [total, uploaded, templates] = await Promise.all([
+      const [total, uploaded] = await Promise.all([
         supabase.from("resumes").select("id", { count: "exact", head: true }).eq("is_active", true),
         supabase
           .from("resumes")
           .select("id", { count: "exact", head: true })
           .eq("is_active", true)
           .eq("is_uploaded", true),
-        supabase
-          .from("resume_templates")
-          .select("id", { count: "exact", head: true })
-          .eq("is_active", true),
       ]);
       return {
         total: total.count || 0,
         uploaded: uploaded.count || 0,
         built: (total.count || 0) - (uploaded.count || 0),
-        templates: templates.count || 0,
+        templates: RESUME_TEMPLATES.length,
       };
     },
   });

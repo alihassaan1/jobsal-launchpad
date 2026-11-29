@@ -13,6 +13,9 @@ const Auth = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const startsAsEmployer = searchParams.get('type') === 'employer';
+  // Only internal paths, so a crafted link can't send people to another site after login
+  const rawRedirect = searchParams.get('redirect') || '';
+  const redirect = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : null;
   const { signUp, signIn, resetPassword, user, userRole, loading: authLoading } = useAuth();
 
   const [loginEmail, setLoginEmail] = useState('');
@@ -28,7 +31,7 @@ const Auth = () => {
 
   // Redirect if already logged in (after role resolves)
   if (user && !authLoading && userRole) {
-    return <Navigate to={userRole === 'employer' || userRole === 'admin' ? '/dashboard' : '/'} replace />;
+    return <Navigate to={userRole === 'employer' || userRole === 'admin' ? '/dashboard' : redirect || '/'} replace />;
   }
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -38,7 +41,7 @@ const Auth = () => {
     const { error } = await signIn(loginEmail, loginPassword);
     setLoading(false);
     if (!error) {
-      navigate(startsAsEmployer ? '/dashboard' : '/');
+      navigate(startsAsEmployer ? '/dashboard' : redirect || '/');
     } else {
       setLoginError(error.message || 'Login failed');
     }
@@ -51,7 +54,7 @@ const Auth = () => {
     setLoading(false);
     if (!error) {
       if (signedIn) {
-        navigate(accountType === 'employer' ? '/dashboard' : '/');
+        navigate(accountType === 'employer' ? '/dashboard' : redirect || '/');
         return;
       }
       setRegisterEmail('');
