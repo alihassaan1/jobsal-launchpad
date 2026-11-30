@@ -333,14 +333,6 @@ export default function ResumeBuilder() {
     }
   }
 
-  const aiSummary = async () => {
-    const r = await runAI<{ summary: string }>("summary", "summary", aiContext());
-    if (r?.summary) {
-      updateResume((prev) => ({ ...prev, summary: r.summary }));
-      toast({ title: T("Summary written", "Përmbledhja u shkrua"), description: T("Read it and adjust anything that isn't accurate.", "Lexoje dhe ndrysho çdo gjë që nuk është e saktë.") });
-    }
-  };
-
   const aiBullets = async (index: number) => {
     const e = resumeData.experience[index];
     const r = await runAI<{ bullets: string[] }>("work_experience", `experience-${index}`, {
@@ -568,12 +560,6 @@ export default function ResumeBuilder() {
                       <div>
                         <Label htmlFor="summary">{T("Professional summary", "Përmbledhje profesionale")}</Label>
                         <Textarea id="summary" rows={4} value={resumeData.summary} onChange={(e) => updateResume((prev) => ({ ...prev, summary: e.target.value }))} />
-                        {aiEnabled && isOn(aiSettings, "resume_ai_summary_enabled") && (
-                          <div className="mt-2">
-                            {aiButton("summary", resumeData.summary ? T("Improve with AI", "Përmirëso me AI") : T("Write with AI", "Shkruaj me AI"), aiSummary,
-                              !resumeData.headline && !resumeData.experience.length && !resumeData.summary)}
-                          </div>
-                        )}
                       </div>
                     </CardContent>
                   </Card>
