@@ -26,7 +26,7 @@ export default function DajtiTemplate({ data }: { data: ResumeTemplateData }) {
   const rule = <span style={{ flexGrow: 1, height: 1, background: "#DCE2EB" }} />;
 
   return (
-    <div className="cv-page" style={{ width: 794, minHeight: 1123, display: "grid", gridTemplateColumns: "262px minmax(0, 1fr)", background: "#FFFFFF", color: "#1B2230", fontFamily: FONT, WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}>
+    <div className="cv-page" style={{ overflowWrap: "anywhere", wordBreak: "break-word", overflow: "hidden", width: 794, minHeight: 1123, display: "grid", gridTemplateColumns: "262px minmax(0, 1fr)", background: "#FFFFFF", color: "#1B2230", fontFamily: FONT, WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}>
       <aside style={{ background: side, color: "#E8EDF5", padding: "52px 30px 40px", display: "flex", flexDirection: "column", gap: 30 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           <Avatar photo={p.photo} name={p.full_name} size={96} style={{ border: `2px solid ${hi}` }} initialsStyle={{ color: "#FFFFFF" }} />

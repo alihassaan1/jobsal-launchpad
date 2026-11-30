@@ -19,7 +19,7 @@ export default function VloraTemplate({ data }: { data: ResumeTemplateData }) {
   const row: CSSProperties = { display: "flex", justifyContent: "space-between", gap: 12, fontSize: 13 };
 
   return (
-    <div className="cv-page" style={{ width: 794, minHeight: 1123, boxSizing: "border-box", padding: "58px 68px 48px", background: "#FFFFFF", color: "#141414", fontFamily: SANS, display: "flex", flexDirection: "column", gap: 22, WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}>
+    <div className="cv-page" style={{ overflowWrap: "anywhere", wordBreak: "break-word", overflow: "hidden", width: 794, minHeight: 1123, boxSizing: "border-box", padding: "58px 68px 48px", background: "#FFFFFF", color: "#141414", fontFamily: SANS, display: "flex", flexDirection: "column", gap: 22, WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}>
       <header style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, textAlign: "center" }}>
         <h1 style={{ margin: 0, fontFamily: SERIF, fontSize: 40, fontWeight: 700, letterSpacing: -0.3 }}>{p.full_name}</h1>
         {data.headline && <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: accent }}>{data.headline}</p>}

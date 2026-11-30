@@ -31,7 +31,7 @@ export default function ValbonaTemplate({ data }: { data: ResumeTemplateData }) 
   );
 
   return (
-    <div className="cv-page" style={{ width: 794, minHeight: 1123, display: "grid", gridTemplateColumns: "250px minmax(0, 1fr)", background: "#FFFFFF", color: "#19202B", fontFamily: FONT, WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}>
+    <div className="cv-page" style={{ overflowWrap: "anywhere", wordBreak: "break-word", overflow: "hidden", width: 794, minHeight: 1123, display: "grid", gridTemplateColumns: "250px minmax(0, 1fr)", background: "#FFFFFF", color: "#19202B", fontFamily: FONT, WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}>
       <aside style={{ background: tint, padding: "48px 28px 40px", display: "flex", flexDirection: "column", gap: 28 }}>
         <Avatar photo={p.photo} name={p.full_name} size={132} style={{ alignSelf: "center", background: "#D5DEEA", border: "4px solid #FFFFFF" }} initialsStyle={{ color: accent, fontSize: 40 }} />
 

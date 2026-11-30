@@ -27,7 +27,7 @@ export default function KsamilTemplate({ data }: { data: ResumeTemplateData }) {
   const marker = <span style={{ width: 8, height: 8, background: hi }} />;
 
   return (
-    <div className="cv-page" style={{ width: 794, minHeight: 1123, background: "#FFFFFF", color: "#17211F", fontFamily: BODY, display: "flex", flexDirection: "column", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}>
+    <div className="cv-page" style={{ overflowWrap: "anywhere", wordBreak: "break-word", overflow: "hidden", width: 794, minHeight: 1123, background: "#FFFFFF", color: "#17211F", fontFamily: BODY, display: "flex", flexDirection: "column", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}>
       <header style={{ background: band, color: "#FFFFFF", padding: "40px 52px 36px", display: "flex", alignItems: "center", gap: 28 }}>
         <Avatar photo={p.photo} name={p.full_name} size={108} style={{ background: "rgba(255,255,255,0.12)", border: `3px solid ${hi}` }} initialsStyle={{ color: "#FFFFFF", fontFamily: HEAD }} />
         <div style={{ display: "flex", flexDirection: "column", gap: 6, flexGrow: 1, minWidth: 0 }}>

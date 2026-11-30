@@ -38,7 +38,7 @@ export async function printResume(source: HTMLElement, title: string): Promise<v
   @page :first { margin: 0; }
   html, body { margin: 0 !important; padding: 0 !important; background: #ffffff !important; }
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-  .cv-page { width: 210mm !important; min-height: 296mm !important; box-shadow: none !important; }
+  .cv-page { width: 210mm !important; max-width: 210mm !important; min-height: 296mm !important; box-shadow: none !important; overflow: hidden !important; overflow-wrap: anywhere; word-break: break-word; }
   li { break-inside: avoid; }
   h2, h3 { break-after: avoid; }
 </style></head><body>${source.innerHTML}</body></html>`);
