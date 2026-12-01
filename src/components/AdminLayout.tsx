@@ -24,7 +24,8 @@ import {
   Package,
   Ticket,
   PanelLeft,
-  ClipboardList
+  ClipboardList,
+  Image as ImageIcon
 } from "lucide-react";
 import {
   Sidebar,
@@ -100,6 +101,7 @@ const adminMenuItems: MenuGroup[] = [
         url: "/admin/ads", 
         icon: Megaphone,
         subItems: [
+          { title: "Banners", url: "/admin/banners", icon: ImageIcon },
           { title: "Ad Products", url: "/admin/ads", icon: Package },
           { title: "Ad Analytics", url: "/admin/ad-analytics", icon: Activity },
           { title: "Promo Codes", url: "/admin/promo-codes", icon: Ticket },

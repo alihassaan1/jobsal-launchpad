@@ -1,5 +1,6 @@
+import BannerSlot from "@/components/BannerSlot";
 import { htmlToPlainText } from "@/lib/utils";
-import { useState, useEffect } from "react";
+import { useState, useEffect, Fragment } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -195,9 +196,10 @@ const Jobs = () => {
           </div>
         ) : jobs && jobs.length > 0 ? (
           <div className="grid gap-4">
-            {jobs.map((job: any) => (
+            {jobs.map((job: any, index: number) => (
+              <Fragment key={job.id}>
+              {index === 5 && <BannerSlot placement="jobs_list" />}
               <Card
-                key={job.id}
                 className="hover:shadow-lg transition-shadow cursor-pointer"
                 onClick={() => navigate(`/jobs/${job.slug}`)}
               >
@@ -266,7 +268,9 @@ const Jobs = () => {
                   </div>
                 </CardContent>
               </Card>
+              </Fragment>
             ))}
+            {jobs.length <= 5 && <BannerSlot placement="jobs_list" />}
           </div>
         ) : (
           <Card className="p-12 text-center">

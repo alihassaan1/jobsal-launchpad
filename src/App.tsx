@@ -59,6 +59,7 @@ import EmployerCompanyProfile from "./pages/EmployerCompanyProfile";
 import SetupCompany from "./pages/SetupCompany";
 import NotFound from "./pages/NotFound";
 import AdminAds from "./pages/AdminAds";
+import AdminBanners from "./pages/AdminBanners";
 import AdminAdAnalytics from "./pages/AdminAdAnalytics";
 import AdminPromoCodes from "./pages/AdminPromoCodes";
 import AdminInvoices from "./pages/AdminInvoices";
@@ -130,6 +131,7 @@ const App = () => (
               <Route path="templates" element={<AdminTemplates />} />
               <Route path="resume-builder" element={<AdminResumeBuilder />} />
               <Route path="ads" element={<AdminAds />} />
+              <Route path="banners" element={<AdminBanners />} />
               <Route path="ad-analytics" element={<AdminAdAnalytics />} />
               <Route path="promo-codes" element={<AdminPromoCodes />} />
               <Route path="invoices" element={<AdminInvoices />} />

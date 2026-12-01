@@ -2589,6 +2589,75 @@ export type Database = {
           },
         ]
       }
+      site_banners: {
+        Row: {
+          alt_text: string | null
+          clicks: number
+          created_at: string
+          created_by: string | null
+          embed_code: string | null
+          embed_height: number | null
+          ends_at: string | null
+          id: string
+          image_url: string | null
+          impressions: number
+          is_active: boolean
+          kind: string
+          link_url: string | null
+          mobile_image_url: string | null
+          name: string
+          placement: string
+          priority: number
+          show_sponsored_label: boolean
+          starts_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          alt_text?: string | null
+          clicks?: number
+          created_at?: string
+          created_by?: string | null
+          embed_code?: string | null
+          embed_height?: number | null
+          ends_at?: string | null
+          id?: string
+          image_url?: string | null
+          impressions?: number
+          is_active?: boolean
+          kind: string
+          link_url?: string | null
+          mobile_image_url?: string | null
+          name: string
+          placement: string
+          priority?: number
+          show_sponsored_label?: boolean
+          starts_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          alt_text?: string | null
+          clicks?: number
+          created_at?: string
+          created_by?: string | null
+          embed_code?: string | null
+          embed_height?: number | null
+          ends_at?: string | null
+          id?: string
+          image_url?: string | null
+          impressions?: number
+          is_active?: boolean
+          kind?: string
+          link_url?: string | null
+          mobile_image_url?: string | null
+          name?: string
+          placement?: string
+          priority?: number
+          show_sponsored_label?: boolean
+          starts_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       saved_jobs: {
         Row: {
           created_at: string
@@ -3468,6 +3537,10 @@ export type Database = {
       settle_ad_order: { Args: { _order_id: string }; Returns: number }
       settle_client_package: { Args: { _order_id: string }; Returns: string }
       settle_paid_job_order: { Args: { _order_id: string }; Returns: string }
+      track_banner_event: {
+        Args: { _banner_id: string; _event: string }
+        Returns: undefined
+      }
       unlock_candidate: {
         Args: { _candidate_user_id: string; _company_id: string }
         Returns: Json

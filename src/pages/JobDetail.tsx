@@ -1,3 +1,4 @@
+import BannerSlot from "@/components/BannerSlot";
 import { sanitizeBasicHtml } from "@/lib/sanitizeHtml";
 import { trackPageView } from "@/lib/pageView";
 import { htmlToPlainText } from "@/lib/utils";
@@ -398,6 +399,7 @@ const JobDetail = () => {
 
           {/* Sidebar */}
           <div className="space-y-6">
+            <BannerSlot placement="job_detail_sidebar" />
             {/* Company Info */}
             <Card>
               <CardHeader>

@@ -1,3 +1,4 @@
+import BannerSlot from "@/components/BannerSlot";
 import { sanitizeRichHtml } from "@/lib/sanitizeHtml";
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -332,7 +333,32 @@ const BlogPost = () => {
                 [&_figcaption]:bg-muted/50 [&_figcaption]:px-4 [&_figcaption]:py-3 [&_figcaption]:text-center [&_figcaption]:text-sm [&_figcaption]:text-muted-foreground
                 [&_.blog-cta]:my-10 [&_.blog-cta]:rounded-lg [&_.blog-cta]:border [&_.blog-cta]:border-primary/20 [&_.blog-cta]:bg-muted/50 [&_.blog-cta]:p-6 [&_.blog-cta]:text-center
                 [&_.blog-cta_h2]:mt-0 [&_.blog-cta_a]:inline-flex [&_.blog-cta_a]:items-center [&_.blog-cta_a]:justify-center [&_.blog-cta_a]:rounded-md [&_.blog-cta_a]:bg-primary [&_.blog-cta_a]:px-6 [&_.blog-cta_a]:py-3 [&_.blog-cta_a]:font-semibold [&_.blog-cta_a]:text-primary-foreground [&_.blog-cta_a]:no-underline [&_.blog-cta_a]:hover:bg-primary/90">
-                <div dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(post.content) }} />
+                {(() => {
+                  // The banner sits after the opening paragraphs, not in the middle of a sentence or list.
+                  const html = sanitizeRichHtml(post.content);
+                  let cut = -1;
+                  for (let i = 0, from = 0; i < 2; i++) {
+                    const at = html.indexOf("</p>", from);
+                    if (at < 0) break;
+                    cut = at + 4;
+                    from = cut;
+                  }
+                  if (cut < 0) {
+                    return (
+                      <>
+                        <div dangerouslySetInnerHTML={{ __html: html }} />
+                        <BannerSlot placement="blog_post" className="not-prose my-8" />
+                      </>
+                    );
+                  }
+                  return (
+                    <>
+                      <div dangerouslySetInnerHTML={{ __html: html.slice(0, cut) }} />
+                      <BannerSlot placement="blog_post" className="not-prose my-8" />
+                      <div dangerouslySetInnerHTML={{ __html: html.slice(cut) }} />
+                    </>
+                  );
+                })()}
               </div>
 
               {/* Tags */}

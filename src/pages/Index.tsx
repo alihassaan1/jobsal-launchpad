@@ -29,6 +29,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import Navigation from "@/components/Navigation";
 import { useState, useEffect } from "react";
+import BannerSlot from "@/components/BannerSlot";
 import { supabase } from "@/integrations/supabase/client";
 import heroBg from "@/assets/hero-bg.jpg";
 import FeaturedCompanies from "./FeaturedCompanies";
@@ -387,6 +388,10 @@ const Index = () => {
           </div>
         </div>
       </section>
+
+      <div className="container mx-auto px-3 pt-8 min-[360px]:px-4">
+        <BannerSlot placement="home_top" className="mx-auto max-w-6xl" />
+      </div>
 
       {/* Featured Jobs */}
       <section className="bg-background py-10 sm:py-14 lg:py-16">
