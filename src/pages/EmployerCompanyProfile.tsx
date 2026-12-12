@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link } from "@/lib/router";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,8 @@ import { useToast } from "@/hooks/use-toast";
 import { Briefcase, Upload, Eye, Users, CheckCircle, Star, TrendingUp } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import Navigation from "@/components/Navigation";
+import DashboardShell from "@/components/dashboard/DashboardShell";
+import { employerNavSections, EmployerBrandCard } from "@/components/dashboard/employerNav";
 
 const EmployerCompanyProfile = () => {
   const { user, userRole } = useAuth();
@@ -151,9 +153,7 @@ const EmployerCompanyProfile = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <Navigation />
-
+    <DashboardShell sections={employerNavSections} brandCard={<EmployerBrandCard />}>
       <div className="container mx-auto px-4 py-8 max-w-5xl">
         {/* Page Header */}
         <div className="mb-8">
@@ -527,7 +527,7 @@ const EmployerCompanyProfile = () => {
           </div>
         </form>
       </div>
-    </div>
+    </DashboardShell>
   );
 };
 

@@ -8,66 +8,59 @@ All colors MUST be HSL.
 
 @layer base {
   :root {
+    /* Jobs.al redesign: warm white, ink, Albanian red (#CF1F2A) */
     --background: 0 0% 100%;
-    --foreground: 0 0% 15%;
-
+    --foreground: 225 13% 10%;
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 15%;
-
+    --card-foreground: 225 13% 10%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 15%;
-
-    --primary: 0 92% 55%;
+    --popover-foreground: 225 13% 10%;
+    --primary: 357 74% 47%;
     --primary-foreground: 0 0% 100%;
-
-    --secondary: 0 0% 97%;
-    --secondary-foreground: 0 0% 15%;
-
-    --muted: 0 0% 96%;
-    --muted-foreground: 0 0% 45%;
-
-    --accent: 0 92% 55%;
+    --secondary: 45 20% 96%;
+    --secondary-foreground: 225 13% 10%;
+    --muted: 40 14% 94%;
+    --muted-foreground: 218 6% 45%;
+    --accent: 357 74% 47%;
     --accent-foreground: 0 0% 100%;
-
-    --destructive: 0 84.2% 60.2%;
+    --destructive: 357 74% 47%;
     --destructive-foreground: 0 0% 100%;
+    --border: 40 9% 89%;
+    --input: 40 9% 89%;
+    --ring: 357 74% 47%;
+    --radius: 0.75rem;
 
-    --border: 0 0% 91%;
-    --input: 0 0% 91%;
-    --ring: 0 85% 60%;
+    --ink: 225 13% 10%;
+    --ink-soft: 220 9% 31%;
+    --paper: 45 20% 96%;
+    --red-dark: 356 78% 37%;
+    --red-tint: 356 70% 96%;
+    --green: 145 56% 33%;
+    --green-tint: 140 45% 94%;
+    --facebook: 214 89% 52%;
 
-    --radius: 0.5rem;
-
-    /* Albanian Red & White Theme - More vibrant red */
-    --albanian-red: 0 92% 55%;
-    --albanian-red-dark: 0 92% 45%;
-    --albanian-red-light: 0 92% 65%;
-    --primary-glow: 0 92% 70%;
-    --gradient-primary: linear-gradient(135deg, hsl(0 92% 55%), hsl(0 92% 70%));
-    --gradient-hero: linear-gradient(135deg, hsl(0 92% 55%) 0%, hsl(0 92% 65%) 50%, hsl(0 85% 70%) 100%);
-    --gradient-accent: linear-gradient(45deg, hsl(0 92% 55%), hsl(0 0% 100%));
-    --success: 120 60% 50%;
+    --albanian-red: 357 74% 47%;
+    --albanian-red-dark: 356 78% 37%;
+    --albanian-red-light: 356 70% 60%;
+    --primary-glow: 356 70% 60%;
+    --gradient-primary: linear-gradient(135deg, hsl(357 74% 47%), hsl(356 70% 58%));
+    --gradient-hero: linear-gradient(135deg, hsl(357 74% 47%), hsl(356 70% 58%));
+    --gradient-accent: linear-gradient(45deg, hsl(357 74% 47%), hsl(0 0% 100%));
+    --success: 145 56% 33%;
     --success-foreground: 0 0% 100%;
-    --warning: 45 100% 51%;
+    --warning: 38 80% 56%;
     --warning-foreground: 0 0% 100%;
-    --info: 200 100% 50%;
+    --info: 214 66% 34%;
     --info-foreground: 0 0% 100%;
 
-    --sidebar-background: 0 0% 98%;
-
-    --sidebar-foreground: 240 5.3% 26.1%;
-
-    --sidebar-primary: 240 5.9% 10%;
-
-    --sidebar-primary-foreground: 0 0% 98%;
-
-    --sidebar-accent: 240 4.8% 95.9%;
-
-    --sidebar-accent-foreground: 240 5.9% 10%;
-
-    --sidebar-border: 220 13% 91%;
-
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 220 9% 21%;
+    --sidebar-primary: 225 13% 10%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 40 14% 94%;
+    --sidebar-accent-foreground: 225 13% 10%;
+    --sidebar-border: 40 9% 89%;
+    --sidebar-ring: 357 74% 47%;
   }
 
   .dark {
@@ -130,8 +123,38 @@ All colors MUST be HSL.
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-sans antialiased;
+    font-optical-sizing: auto;
   }
+  h1, h2, h3, .font-display {
+    font-family: "Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif;
+    letter-spacing: -0.022em;
+  }
+  .tabular { font-variant-numeric: tabular-nums; }
+}
+
+/* Scroll reveal: elements fade up as they enter the screen (no motion when the visitor asks for less). */
+@supports (animation-timeline: view()) {
+  .reveal {
+    animation: jx-rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 35%;
+  }
+}
+@keyframes jx-rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+
+/* Albanian kilim pattern drift and Tirana window lights */
+.jx-drift { animation: jx-drift 120s linear infinite; }
+@keyframes jx-drift { to { transform: translateX(-50%); } }
+.jx-window { animation: jx-window 6s ease-in-out infinite; }
+@keyframes jx-window { 0%, 100% { fill: #FFFFFF; } 50% { fill: #FFD66B; } }
+.jx-glow { animation: jx-glow 5s ease-in-out infinite; transform-origin: center; }
+@keyframes jx-glow { 0%, 100% { opacity: .25; transform: scale(.9); } 50% { opacity: .9; transform: scale(1); } }
+.jx-lift { transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+.jx-lift:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(22,24,29,.08); border-color: hsl(40 7% 80%); }
+@media (prefers-reduced-motion: reduce) {
+  .reveal, .jx-drift, .jx-window, .jx-glow { animation: none !important; }
+  .jx-lift:hover { transform: none; }
 }
 
 /* TipTap Editor Styles */

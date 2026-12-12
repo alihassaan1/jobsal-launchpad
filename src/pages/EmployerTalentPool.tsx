@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Navigation from "@/components/Navigation";
+import DashboardShell from "@/components/dashboard/DashboardShell";
+import { employerNavSections, EmployerBrandCard } from "@/components/dashboard/employerNav";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -9,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link } from "@/lib/router";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Search, Lock, Unlock, MapPin, Briefcase, Mail, Sparkles, Crown, AlertCircle } from "lucide-react";
@@ -214,8 +216,7 @@ export default function EmployerTalentPool() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <Navigation />
+    <DashboardShell sections={employerNavSections} brandCard={<EmployerBrandCard />}>
       <main className="container mx-auto px-4 py-8">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
           <div>
@@ -348,6 +349,6 @@ export default function EmployerTalentPool() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </DashboardShell>
   );
 }

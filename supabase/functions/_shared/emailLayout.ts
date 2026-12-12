@@ -3,10 +3,16 @@
 
 export const EMAIL_LOGO_URL = "https://cdn.jobs.al/assets/logo.png";
 
-const RED = "#E9282B";
-const INK = "#1F1F1F";
-const MUTED = "#6B6B6B";
+const RED = "#CF1F2A";
+const INK = "#16181D";
+const MUTED = "#6B7079";
 const FONT = "Inter,-apple-system,'Segoe UI',Roboto,Arial,Helvetica,sans-serif";
+
+// A thin strip of alternating red/white diamonds, echoing the Albanian kilim
+// motif used across the site, as a plain-image-free (table-safe) email rule.
+const DIAMOND_RULE = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${Array.from({ length: 18 })
+  .map((_, i) => `<td style="height:6px;background:${i % 2 === 0 ? RED : "#FFFFFF"};font-size:0;line-height:0;">&nbsp;</td>`)
+  .join("")}</tr></table>`;
 
 export interface EmailBanner {
   imageUrl: string; // 1120x320 image, shown at 560x160
@@ -33,11 +39,12 @@ export function wrapEmail(content: string, opts: WrapOptions = {}): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F5F5;padding:32px 12px;">
 <tr><td align="center">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;">
-<tr><td style="background:#FFFFFF;border-radius:8px 8px 0 0;padding:22px 32px;border-bottom:3px solid ${RED};">
+<tr><td style="background:#FFFFFF;border-radius:8px 8px 0 0;padding:22px 32px;">
 <a href="https://jobs.al" style="text-decoration:none;"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
 <td style="width:40px;height:40px;"><img src="${EMAIL_LOGO_URL}" width="40" height="40" alt="Jobs.al" style="display:block;width:40px;height:40px;border:0;"></td>
-<td style="padding-left:12px;font-size:22px;font-weight:700;color:${RED};letter-spacing:-0.3px;font-family:${FONT};">jobs.al</td>
+<td style="padding-left:12px;font-size:22px;font-weight:700;color:${INK};letter-spacing:-0.3px;font-family:${FONT};">jobs<span style="color:${RED};">.al</span></td>
 </tr></table></a></td></tr>
+<tr><td>${DIAMOND_RULE}</td></tr>
 <tr><td style="background:#FFFFFF;padding:32px;border-radius:0 0 8px 8px;font-size:15px;line-height:1.6;font-family:${FONT};color:${INK};">
 ${content}
 ${banner ? bannerBlock(banner) : ""}

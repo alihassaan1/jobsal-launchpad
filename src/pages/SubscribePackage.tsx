@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { loadPayPalSdk } from "@/lib/paypalSdk";
-import { useParams, Link, Navigate, useSearchParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate } from "@/lib/router";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";

@@ -1,5 +1,6 @@
 import { useAuth } from "@/contexts/AuthContext";
-import { useNavigate, Outlet, NavLink, useLocation } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
+import { useNavigate, NavLink } from "@/lib/router";
 import { ErrorBoundary } from "@/components/admin/ErrorBoundary";
 import { useEffect, useState } from "react";
 import {

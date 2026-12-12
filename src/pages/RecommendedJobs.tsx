@@ -2,7 +2,7 @@ import { htmlToPlainText } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Navigate, Link } from "react-router-dom";
+import { Navigate, Link } from "@/lib/router";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +15,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import Navigation from "@/components/Navigation";
+import DashboardShell from "@/components/dashboard/DashboardShell";
+import { candidateNavSections, CandidateBrandCard } from "@/components/dashboard/candidateNav";
 
 export default function RecommendedJobs() {
   const { user, userRole, loading: authLoading } = useAuth();
@@ -101,9 +103,7 @@ export default function RecommendedJobs() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <Navigation />
-
+    <DashboardShell sections={candidateNavSections} brandCard={<CandidateBrandCard />}>
       <div className="container mx-auto px-4 py-8">
         {/* Page Header */}
         <div className="mb-8">
@@ -276,6 +276,6 @@ export default function RecommendedJobs() {
           </Card>
         )}
       </div>
-    </div>
+    </DashboardShell>
   );
 }

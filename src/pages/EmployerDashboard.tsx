@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { useNavigate, Link, Navigate } from "react-router-dom";
+import { useNavigate, Link, Navigate } from "@/lib/router";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -21,9 +21,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Briefcase, Plus, Eye, Users, Edit, Trash2, MapPin, DollarSign, AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import Navigation from "@/components/Navigation";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import DashboardShell from "@/components/dashboard/DashboardShell";
+import { employerNavSections, EmployerBrandCard } from "@/components/dashboard/employerNav";
 
 const EmployerDashboard = () => {
   const { user, userRole, loading: authLoading } = useAuth();
@@ -151,9 +152,7 @@ const EmployerDashboard = () => {
 
 
   return (
-    <div className="min-h-screen bg-background">
-      <Navigation />
-
+    <DashboardShell sections={employerNavSections} brandCard={<EmployerBrandCard />}>
       <div className="container mx-auto px-4 py-8">
         {isDraft && (
           <Card className="mb-6 border-primary/40 bg-primary/5">
@@ -367,7 +366,7 @@ const EmployerDashboard = () => {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </DashboardShell>
   );
 };
 

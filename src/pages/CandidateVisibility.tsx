@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import Navigation from "@/components/Navigation";
+import DashboardShell from "@/components/dashboard/DashboardShell";
+import { candidateNavSections, CandidateBrandCard } from "@/components/dashboard/candidateNav";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
@@ -9,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/contexts/AuthContext";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@/lib/router";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Eye, EyeOff, Lock, Sparkles, X } from "lucide-react";
@@ -111,8 +113,7 @@ export default function CandidateVisibility() {
   if (loading) return <div className="min-h-screen"><Navigation /><div className="container mx-auto px-4 py-12">Loading…</div></div>;
 
   return (
-    <div className="min-h-screen bg-background">
-      <Navigation />
+    <DashboardShell sections={candidateNavSections} brandCard={<CandidateBrandCard />}>
       <main className="container mx-auto px-4 py-8 max-w-3xl">
         <div className="mb-6">
           <h1 className="text-3xl font-bold">Talent Pool Visibility</h1>
@@ -246,6 +247,6 @@ export default function CandidateVisibility() {
 
         <Button onClick={save} disabled={saving} className="w-full sm:w-auto">{saving ? "Saving…" : "Save settings"}</Button>
       </main>
-    </div>
+    </DashboardShell>
   );
 }

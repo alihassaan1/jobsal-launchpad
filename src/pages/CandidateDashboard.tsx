@@ -2,13 +2,14 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate } from "@/lib/router";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Briefcase, MapPin, Clock, FileText, Eye } from "lucide-react";
-import Navigation from "@/components/Navigation";
+import DashboardShell from "@/components/dashboard/DashboardShell";
+import { candidateNavSections, CandidateBrandCard } from "@/components/dashboard/candidateNav";
 import { useToast } from "@/hooks/use-toast";
 
 const CandidateDashboard = () => {
@@ -78,9 +79,7 @@ const CandidateDashboard = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <Navigation />
-
+    <DashboardShell sections={candidateNavSections} brandCard={<CandidateBrandCard />}>
       <div className="container mx-auto px-4 py-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold mb-2">My Applications</h1>
@@ -268,7 +267,7 @@ const CandidateDashboard = () => {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </DashboardShell>
   );
 };
 

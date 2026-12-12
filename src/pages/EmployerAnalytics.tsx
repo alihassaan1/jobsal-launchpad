@@ -1,7 +1,7 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Navigate } from "react-router-dom";
+import { Navigate } from "@/lib/router";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Briefcase, Eye, Users, TrendingUp, Clock } from "lucide-react";
 import {
@@ -17,6 +17,8 @@ import {
 } from "recharts";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import DashboardShell from "@/components/dashboard/DashboardShell";
+import { employerNavSections, EmployerBrandCard } from "@/components/dashboard/employerNav";
 
 type DateRange = "7d" | "30d" | "all";
 
@@ -92,9 +94,11 @@ export default function EmployerAnalytics() {
 
   if (!company) {
     return (
-      <div className="container mx-auto py-8 px-4">
-        <p>Loading analytics...</p>
-      </div>
+      <DashboardShell sections={employerNavSections} brandCard={<EmployerBrandCard />}>
+        <div className="container mx-auto py-8 px-4">
+          <p>Loading analytics...</p>
+        </div>
+      </DashboardShell>
     );
   }
 
@@ -139,6 +143,7 @@ export default function EmployerAnalytics() {
   }));
 
   return (
+    <DashboardShell sections={employerNavSections} brandCard={<EmployerBrandCard />}>
     <div className="container mx-auto py-8 px-4">
       <div className="mb-8">
         <h1 className="text-3xl font-bold mb-2">Analytics Dashboard</h1>
@@ -294,5 +299,6 @@ export default function EmployerAnalytics() {
         </CardContent>
       </Card>
     </div>
+    </DashboardShell>
   );
 }

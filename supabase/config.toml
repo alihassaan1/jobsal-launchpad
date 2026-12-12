@@ -57,6 +57,9 @@ verify_jwt = false
 [functions.admin-reset-password]
 verify_jwt = false
 
+[functions.subscribe]
+verify_jwt = false
+
 [functions.employer-signup]
 verify_jwt = false
 

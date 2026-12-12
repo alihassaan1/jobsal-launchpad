@@ -1,4 +1,4 @@
-import { Navigate } from "react-router-dom";
+import { Navigate } from "@/lib/router";
 
 export default function EmployerSubscription() {
   return <Navigate to="/employer/billing" replace />;

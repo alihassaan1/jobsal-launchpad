@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { loadPayPalSdk } from "@/lib/paypalSdk";
-import { useParams, useNavigate, Link, Navigate } from "react-router-dom";
+import { useParams } from "react-router-dom";
+import { useNavigate, Link, Navigate } from "@/lib/router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";

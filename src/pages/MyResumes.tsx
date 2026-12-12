@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "@/lib/router";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -9,6 +9,8 @@ import { Loader2, Plus, FileText, Trash2, Edit, Download, LogOut, User, Building
 import { ResumeUploadDialog } from "@/components/ResumeUploadDialog";
 import { ResumeListCard } from "@/components/ResumeListCard";
 import Navigation from "@/components/Navigation";
+import DashboardShell from "@/components/dashboard/DashboardShell";
+import { candidateNavSections, CandidateBrandCard } from "@/components/dashboard/candidateNav";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -88,9 +90,7 @@ export default function MyResumes() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <Navigation />
-
+    <DashboardShell sections={candidateNavSections} brandCard={<CandidateBrandCard />}>
       {/* Main Content */}
       <div className="container mx-auto px-4 py-12">
         <div className="mb-8 flex items-center justify-between">
@@ -159,6 +159,6 @@ export default function MyResumes() {
         </AlertDialogContent>
       </AlertDialog>
 
-    </div>
+    </DashboardShell>
   );
 }

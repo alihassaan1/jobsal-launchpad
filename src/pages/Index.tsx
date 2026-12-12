@@ -26,7 +26,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { useAuth } from "@/contexts/AuthContext";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@/lib/router";
 import Navigation from "@/components/Navigation";
 import { useState, useEffect } from "react";
 import BannerSlot from "@/components/BannerSlot";

@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Navigate, Link } from "react-router-dom";
+import { Navigate, Link } from "@/lib/router";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import Navigation from "@/components/Navigation";
+import DashboardShell from "@/components/dashboard/DashboardShell";
+import { candidateNavSections, CandidateBrandCard } from "@/components/dashboard/candidateNav";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -150,8 +152,7 @@ const MyDocuments = () => {
     );
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
-      <Navigation />
+    <DashboardShell sections={candidateNavSections} brandCard={<CandidateBrandCard />}>
       <main className="flex-1 container mx-auto px-4 py-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
@@ -230,7 +231,7 @@ const MyDocuments = () => {
         maxSizeMb={maxSizeMb}
         replacing={replacing}
       />
-    </div>
+    </DashboardShell>
   );
 };
 

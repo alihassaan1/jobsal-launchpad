@@ -1,8 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Navigate, Link } from "react-router-dom";
+import { Navigate, Link } from "@/lib/router";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import Navigation from "@/components/Navigation";
+import DashboardShell from "@/components/dashboard/DashboardShell";
+import { candidateNavSections, CandidateBrandCard } from "@/components/dashboard/candidateNav";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -45,9 +47,8 @@ export default function SavedJobs() {
   };
 
   return (
-    <>
+    <DashboardShell sections={candidateNavSections} brandCard={<CandidateBrandCard />}>
       <Helmet><title>Saved Jobs | Jobs.al</title></Helmet>
-      <Navigation />
       <main className="container mx-auto px-4 py-8 max-w-4xl">
         <h1 className="text-3xl font-bold mb-2 flex items-center gap-2">
           <Bookmark className="h-7 w-7 text-primary" /> Saved Jobs
@@ -99,6 +100,6 @@ export default function SavedJobs() {
           </div>
         )}
       </main>
-    </>
+    </DashboardShell>
   );
 }

@@ -14,6 +14,17 @@ const billingHelp = (extra = "") => p(`${extra}Për pyetje rreth faturimit: ${li
 
 export function lifecycleTemplates(d: D): Record<string, T> {
   return {
+    "subscribe-confirm": {
+      subject: "Konfirmoni abonimin tuaj në Jobs.al",
+      html: wrapEmail(
+        h1("Edhe një hap")
+        + p("Konfirmoni email-in tuaj për të filluar marrjen e njoftimeve javore për punë të reja në Shqipëri.")
+        + button("Konfirmo abonimin", d.confirmUrl || "https://jobs.al")
+        + p("Nëse nuk e keni kërkuar këtë, thjesht injoroni këtë email.", true),
+        { preheader: "Një klikim larg njoftimeve javore për punë." },
+      ),
+    },
+
     "welcome": {
       subject: "Mirë se vini në Jobs.al, karriera juaj fillon këtu",
       html: wrapEmail(

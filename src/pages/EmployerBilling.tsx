@@ -5,6 +5,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import Navigation from "@/components/Navigation";
+import DashboardShell from "@/components/dashboard/DashboardShell";
+import { employerNavSections, EmployerBrandCard } from "@/components/dashboard/employerNav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,11 +22,11 @@ import {
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Link } from "react-router-dom";
+import { Link } from "@/lib/router";
 import { RefreshCw, ArrowUpRight } from "lucide-react";
 import { MONTHLY_PACKAGES, eur, approxLek } from "@/lib/pricingConfig";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { Navigate } from "react-router-dom";
+import { Navigate } from "@/lib/router";
 import { PAYPAL_PRODUCTS, formatEur } from "../../supabase/functions/paypal-checkout/products";
 
 type Invoice = {
@@ -273,9 +275,7 @@ export default function EmployerBilling() {
   if (userRole !== "employer" && userRole !== "admin") return <Navigate to="/" replace />;
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
-      <Navigation />
-      
+    <DashboardShell sections={employerNavSections} brandCard={<EmployerBrandCard />}>
       <main className="flex-1 container mx-auto px-4 py-8">
         <div className="space-y-6">
           <div className="flex justify-between items-center">
@@ -736,6 +736,6 @@ export default function EmployerBilling() {
         </DialogContent>
       </Dialog>
 
-    </div>
+    </DashboardShell>
   );
 }

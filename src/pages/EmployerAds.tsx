@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@/lib/router";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import Navigation from "@/components/Navigation";
+import DashboardShell from "@/components/dashboard/DashboardShell";
+import { employerNavSections, EmployerBrandCard } from "@/components/dashboard/employerNav";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -223,8 +225,7 @@ export default function EmployerAds() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
-      <Navigation />
+    <DashboardShell sections={employerNavSections} brandCard={<EmployerBrandCard />}>
       <main className="flex-grow container mx-auto px-4 py-8">
         <div className="flex items-center justify-between mb-6">
           <div>
@@ -443,7 +444,7 @@ export default function EmployerAds() {
           </div>
         </div>
       </main>
-    </div>
+    </DashboardShell>
   );
 }
 
