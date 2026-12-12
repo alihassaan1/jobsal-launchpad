@@ -431,7 +431,7 @@ const JobForm = ({
       }
     },
     onSuccess: (newJobId) => {
-      toast({ title: job?.id ? "Job updated successfully" : "Job saved — choose visibility to publish" });
+      toast({ title: job?.id ? "Job updated successfully" : "Job saved. Choose visibility to publish" });
       onSuccess();
       if (newJobId) navigate(`/post-job/${newJobId}/checkout`);
     },

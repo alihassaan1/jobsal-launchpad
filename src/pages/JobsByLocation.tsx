@@ -279,7 +279,7 @@ export default function JobsByLocation() {
   return (
     <>
       <Helmet>
-        <title>{`${cityInfo.title[language]} — ${language === 'sq' ? 'Vende Pune' : 'Job Openings & Vacancies'} | Jobs.al`}</title>
+        <title>{`${cityInfo.title[language]}: ${language === 'sq' ? 'Vende Pune' : 'Job Openings & Vacancies'} | Jobs.al`}</title>
         <meta name="description" content={`${cityInfo.description[language]} ${language === 'sq' ? 'Shfleto' : 'Browse'} ${jobs?.length || 0}+ ${language === 'sq' ? 'pozicione aktive. Apliko online tani' : 'active job openings. Apply online today'}.`} />
         <meta name="keywords" content={`jobs in ${city}, ${city} jobs albania, job vacancies ${city}, pune ne ${city}, work in ${city}, job openings ${city}, hiring in ${city} albania, ${city} albania jobs for foreigners`} />
         <meta property="og:title" content={`${cityInfo.title[language]} | Jobs.al`} />

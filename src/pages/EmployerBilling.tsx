@@ -204,7 +204,7 @@ export default function EmployerBilling() {
       body: { action: "cancel", subscription_id: subscription.paypal_subscription_id },
     });
     if (error || data?.error) toast.error("Could not cancel the package");
-    else { toast.success("Package cancelled — it stays active until the period ends"); refetchSub(); }
+    else { toast.success("Package cancelled. It stays active until the period ends"); refetchSub(); }
   };
 
   // Billing profile form state

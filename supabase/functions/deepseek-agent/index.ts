@@ -31,7 +31,7 @@ CRITICAL WRITING RULES FOR HUMAN-LIKE, SEO-OPTIMIZED CONTENT:
    - "This comprehensive guide..."
    - "Navigate the landscape..."
 8. Write with personality and occasional informal touches
-9. Use em-dashes for emphasis—like this—and ellipses sparingly...
+9. Never use em dashes or en dashes in sentences; use commas, periods or parentheses instead. Use ellipses sparingly
 10. Include natural paragraph breaks with varied lengths (some 2 sentences, some 4-5)
 11. Start some sentences with "And" or "But" for a natural flow
 12. Add occasional parenthetical asides (they feel more human)

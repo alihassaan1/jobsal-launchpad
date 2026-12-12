@@ -69,7 +69,7 @@ export default function PayPackage() {
           )}
           {offer?.status === "paid" && (
             <div className="flex items-center gap-2 rounded-md bg-primary/10 p-3 text-sm font-medium">
-              <CheckCircle2 className="h-5 w-5 text-primary" /> Paid — thank you. The package is active and a receipt has been emailed.
+              <CheckCircle2 className="h-5 w-5 text-primary" /> Paid, thank you. The package is active and a receipt has been emailed.
             </div>
           )}
           {offer && !payable && offer.status !== "paid" && <p className="text-sm text-destructive">This payment link has expired. Contact info@jobs.al.</p>}
