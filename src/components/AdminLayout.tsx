@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   LayoutDashboard, BarChart3, Users, Building2, Briefcase, ClipboardList, DollarSign, Package, FileText,
-  Megaphone, PenLine, Mail, Bot, Settings, LogOut, Search, ExternalLink, Menu,
+  Megaphone, PenLine, Mail, Bot, Settings, LogOut, Search, ExternalLink, Menu, ChevronDown, Store, Wallet, TrendingUp, SlidersHorizontal,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 
 type Icon = React.ComponentType<{ className?: string }>;
 interface NavItem { title: string; url: string; icon: Icon; badge?: "verify"; sub?: { title: string; url: string }[] }
-interface NavGroup { label?: string; items: NavItem[] }
+interface NavGroup { label?: string; icon?: Icon; items: NavItem[] }
 
 // Matches the sidebar in the Admin board of the Jobs.al Redesign canvas.
 // Pages that used to have their own menu entries live as sub-links under their section.
@@ -27,13 +27,13 @@ const NAV: NavGroup[] = [
     { title: "Overview", url: "/admin/dashboard", icon: LayoutDashboard },
     { title: "Analytics", url: "/admin/analytics", icon: BarChart3 },
   ] },
-  { label: "Marketplace", items: [
+  { label: "Marketplace", icon: Store, items: [
     { title: "Users", url: "/admin/users", icon: Users },
     { title: "Companies", url: "/admin/companies", icon: Building2, badge: "verify" },
     { title: "Jobs", url: "/admin/jobs", icon: Briefcase },
     { title: "Applications", url: "/admin/applications", icon: ClipboardList },
   ] },
-  { label: "Money", items: [
+  { label: "Money", icon: Wallet, items: [
     { title: "Payments", url: "/admin/revenue", icon: DollarSign },
     { title: "Packages & offers", url: "/admin/subscriptions", icon: Package },
     { title: "Invoices", url: "/admin/invoices", icon: FileText, sub: [
@@ -47,7 +47,7 @@ const NAV: NavGroup[] = [
       { title: "Promo codes", url: "/admin/promo-codes" },
     ] },
   ] },
-  { label: "Growth", items: [
+  { label: "Growth", icon: TrendingUp, items: [
     { title: "Blog", url: "/admin/blog", icon: PenLine, sub: [
       { title: "All posts", url: "/admin/blog" },
       { title: "Content generator", url: "/admin/content-generator" },
@@ -62,7 +62,7 @@ const NAV: NavGroup[] = [
       { title: "AI analytics", url: "/admin/ai-agent/analytics" },
     ] },
   ] },
-  { label: "System", items: [
+  { label: "System", icon: SlidersHorizontal, items: [
     { title: "Settings", url: "/admin/settings", icon: Settings, sub: [
       { title: "System settings", url: "/admin/settings" },
       { title: "CV builder", url: "/admin/resume-builder" },
@@ -92,65 +92,115 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
     staleTime: 60_000,
   });
 
-  return (
-    <nav aria-label="Admin" className="flex flex-col gap-0.5">
-      {NAV.map((group, gi) => (
-        <div key={gi} className="flex flex-col gap-0.5">
-          {group.label && (
-            <span className="px-3 pb-1.5 pt-4 text-[11px] font-bold uppercase tracking-[1px] text-muted-foreground">{group.label}</span>
+  // One section open at a time, so the menu always fits the screen without a scrollbar.
+  // The section holding the current page opens on its own.
+  const activeGroup = NAV.findIndex((g) => g.label && g.items.some((i) => itemActive(pathname, i)));
+  // On pages outside the sections (Overview, Analytics) Marketplace starts open, as the most used.
+  const [open, setOpen] = useState<number>(activeGroup >= 0 ? activeGroup : 1);
+  useEffect(() => { if (activeGroup >= 0) setOpen(activeGroup); }, [activeGroup]);
+
+  const renderItem = (item: NavItem) => {
+    const active = itemActive(pathname, item);
+    const Icon = item.icon;
+    return (
+      <div key={item.title}>
+        <Link
+          to={item.url}
+          onClick={onNavigate}
+          aria-current={active ? "page" : undefined}
+          className={cn(
+            "flex min-h-[38px] items-center gap-3 rounded-[10px] px-3 text-sm font-medium transition-colors",
+            active ? "bg-ink text-white" : "text-[#33373F] hover:bg-[#F1EFEB]",
           )}
-          {group.items.map((item) => {
-            const active = itemActive(pathname, item);
-            const Icon = item.icon;
-            return (
-              <div key={item.title}>
+        >
+          <Icon className="h-[18px] w-[18px] shrink-0" />
+          <span className="truncate">{item.title}</span>
+          {item.badge === "verify" && !!toVerify && (
+            <span className={cn("ml-auto whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold", active ? "bg-white/15 text-white" : "bg-[#FFF3DF] text-[#8A5300]")}>
+              {toVerify}
+            </span>
+          )}
+        </Link>
+        {item.sub && (
+          <Slide open={active}>
+            <div className="ml-[21px] mt-0.5 flex flex-col gap-0.5 border-l border-border pl-3">
+              {item.sub.map((s) => (
                 <Link
-                  to={item.url}
+                  key={s.url}
+                  to={s.url}
                   onClick={onNavigate}
-                  aria-current={active ? "page" : undefined}
+                  tabIndex={active ? undefined : -1}
+                  aria-current={onPath(pathname, s.url) ? "page" : undefined}
                   className={cn(
-                    "flex min-h-[40px] items-center gap-3 rounded-[10px] px-3 text-sm font-medium transition-colors",
-                    active ? "bg-ink text-white" : "text-[#33373F] hover:bg-[#F1EFEB]",
+                    "flex min-h-[30px] items-center rounded-lg px-2.5 text-[13px]",
+                    onPath(pathname, s.url) ? "font-semibold text-ink" : "text-muted-foreground hover:bg-[#F1EFEB] hover:text-ink",
                   )}
                 >
-                  <Icon className="h-[18px] w-[18px] shrink-0" />
-                  <span className="truncate">{item.title}</span>
-                  {item.badge === "verify" && !!toVerify && (
-                    <span className={cn("ml-auto whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold", active ? "bg-white/15 text-white" : "bg-[#FFF3DF] text-[#8A5300]")}>
-                      {toVerify} to verify
-                    </span>
-                  )}
+                  {s.title}
                 </Link>
-                {item.sub && active && (
-                  <div className="ml-[21px] mt-0.5 flex flex-col gap-0.5 border-l border-border pl-3">
-                    {item.sub.map((s) => (
-                      <Link
-                        key={s.url}
-                        to={s.url}
-                        onClick={onNavigate}
-                        aria-current={onPath(pathname, s.url) ? "page" : undefined}
-                        className={cn(
-                          "flex min-h-[32px] items-center rounded-lg px-2.5 text-[13px]",
-                          onPath(pathname, s.url) ? "font-semibold text-ink" : "text-muted-foreground hover:bg-[#F1EFEB] hover:text-ink",
-                        )}
-                      >
-                        {s.title}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      ))}
+              ))}
+            </div>
+          </Slide>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <nav aria-label="Admin" className="flex flex-col gap-0.5">
+      {NAV.map((group, gi) => {
+        if (!group.label) return <div key={gi} className="flex flex-col gap-0.5">{group.items.map(renderItem)}</div>;
+        const isOpen = open === gi;
+        const holdsActive = gi === activeGroup;
+        const GroupIcon = group.icon ?? group.items[0].icon;
+        const verifyHere = group.items.some((i) => i.badge === "verify") && !!toVerify;
+        return (
+          <div key={gi} className={cn("mt-1 rounded-xl transition-colors", isOpen && "bg-[#F7F6F3]")}>
+            <button
+              type="button"
+              onClick={() => setOpen(isOpen ? -1 : gi)}
+              aria-expanded={isOpen}
+              className={cn(
+                "flex min-h-[40px] w-full items-center gap-3 rounded-xl px-3 text-left text-[13px] font-bold uppercase tracking-[0.8px] transition-colors",
+                isOpen || holdsActive ? "text-ink" : "text-muted-foreground hover:bg-[#F1EFEB] hover:text-ink",
+              )}
+            >
+              <GroupIcon className="h-4 w-4 shrink-0 opacity-70" />
+              <span className="flex-1 truncate">{group.label}</span>
+              {!isOpen && holdsActive && <span aria-hidden="true" className="h-1.5 w-1.5 rotate-45 bg-brand-red" />}
+              {!isOpen && verifyHere && (
+                <span className="rounded-md bg-[#FFF3DF] px-1.5 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-[#8A5300]">{toVerify}</span>
+              )}
+              <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform duration-300", isOpen && "rotate-180")} />
+            </button>
+            <Slide open={isOpen}>
+              <div className="flex flex-col gap-0.5 px-1 pb-1.5">{group.items.map(renderItem)}</div>
+            </Slide>
+          </div>
+        );
+      })}
     </nav>
+  );
+}
+
+// Height animation with CSS grid rows, so sections slide open and shut smoothly.
+function Slide({ open, children }: { open: boolean; children: React.ReactNode }) {
+  return (
+    <div
+      className={cn(
+        "grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none",
+        open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+      )}
+      inert={open ? undefined : ""}
+    >
+      <div className="min-h-0 overflow-hidden">{children}</div>
+    </div>
   );
 }
 
 function Logo() {
   return (
-    <Link to="/admin/dashboard" className="flex h-11 items-center px-3 font-display text-[22px] font-bold text-ink">
+    <Link to="/admin/dashboard" translate="no" className="notranslate flex h-11 items-center px-3 font-display text-[22px] font-bold text-ink">
       jobs<span className="text-brand-red">.al</span>
       <span className="ml-2 rounded-md bg-[#F1EFEB] px-2 py-0.5 font-sans text-xs font-semibold text-ink-soft">Admin</span>
     </Link>
@@ -197,13 +247,13 @@ export default function AdminLayout() {
   return (
     <AdminLanguageProvider>
       <div className="flex min-h-screen w-full bg-paper font-sans text-ink">
-        <aside className="sticky top-0 hidden h-screen w-[250px] shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border bg-white px-3 py-[18px] lg:flex">
+        <aside className="sticky top-0 hidden h-screen w-[250px] shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border bg-white px-3 py-[18px] [scrollbar-width:none] lg:flex [&::-webkit-scrollbar]:hidden">
           <Logo />
           <div className="mt-2"><SidebarNav /></div>
         </aside>
 
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-          <SheetContent side="left" className="w-[270px] overflow-y-auto bg-white p-3">
+          <SheetContent side="left" className="w-[270px] overflow-y-auto bg-white p-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <SheetTitle className="sr-only">Admin menu</SheetTitle>
             <Logo />
             <div className="mt-2"><SidebarNav onNavigate={() => setMenuOpen(false)} /></div>

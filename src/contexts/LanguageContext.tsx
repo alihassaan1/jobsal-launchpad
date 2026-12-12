@@ -48,9 +48,11 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const language: Language = langFromPath(pathname);
 
+  // The admin is always English, so tell the browser that (stops Chrome offering to translate it).
+  const isAdmin = pathname === '/admin' || pathname.startsWith('/admin/');
   useEffect(() => {
-    document.documentElement.lang = language;
-  }, [language]);
+    document.documentElement.lang = isAdmin ? 'en' : language;
+  }, [language, isAdmin]);
 
   useEffect(() => {
     if (pathname.startsWith('/admin') || isBot()) return;

@@ -92,7 +92,7 @@ function JobRow({ job, onClick, showPostedDate }: { job: any; onClick: () => voi
 
 const Index = () => {
   const { user, userRole } = useAuth();
-  const { L } = useLanguage();
+  const { L, language } = useLanguage();
   const navigate = useNavigate();
   const [featuredJobs, setFeaturedJobs] = useState<any[]>([]);
   const [latestJobs, setLatestJobs] = useState<any[]>([]);
@@ -206,12 +206,16 @@ const Index = () => {
 
           <div className="relative mx-auto flex max-w-[1240px] flex-wrap items-center gap-10 px-4 pb-[110px] pt-12 min-[640px]:px-6 sm:pb-[150px] sm:pt-[88px] lg:px-8">
             <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-6">
-              <h1 className="m-0 font-display text-[36px] font-bold leading-[1.05] tracking-[-1.2px] sm:text-[56px] sm:tracking-[-2px] lg:text-[68px] lg:tracking-[-2.4px]">
+              <h1
+                className={`m-0 font-display text-[36px] font-bold leading-[1.05] tracking-[-1.2px] sm:tracking-[-2px] lg:tracking-[-2.4px] ${
+                  language === "sq" ? "sm:text-[48px] lg:text-[56px]" : "sm:text-[56px] lg:text-[68px]"
+                }`}
+              >
                 {L("Gjej punë në Shqipëri", "Find jobs in Albania")}
                 <br />
                 {L("që i përshtaten jetës tënde.", "that fit your life.")}
               </h1>
-              <p className="m-0 max-w-[560px] text-lg leading-relaxed text-ink-soft sm:text-[19px]">
+              <p className={`m-0 text-lg leading-relaxed text-ink-soft sm:text-[19px] ${language === "sq" ? "max-w-[620px]" : "max-w-[560px]"}`}>
                 {L(
                   "Punë të vërteta nga punëdhënës shqiptarë dhe ndërkombëtarë në Tiranë, Durrës dhe në distancë. Apliko me një CV falas në shqip ose anglisht.",
                   "Real jobs from Albanian and international employers in Tirana, Durrës and remote. Apply with a free CV in Albanian or English."
@@ -233,7 +237,7 @@ const Index = () => {
                     className="w-full border-0 bg-transparent text-base outline-none"
                   />
                 </label>
-                <label className="flex h-[52px] flex-[1_1_160px] items-center gap-2.5 border-l border-border px-3">
+                <label className="flex h-[52px] flex-[1_1_190px] items-center gap-2.5 border-l border-border px-3">
                   <MapPin className="h-5 w-5 shrink-0 text-muted-foreground" />
                   <span className="sr-only">{L("Qyteti", "City")}</span>
                   <select
