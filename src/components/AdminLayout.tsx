@@ -1,398 +1,258 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { Outlet, useLocation } from "react-router-dom";
-import { useNavigate, NavLink } from "@/lib/router";
+import { useNavigate, Link } from "@/lib/router";
 import { ErrorBoundary } from "@/components/admin/ErrorBoundary";
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
-  LayoutDashboard,
-  DollarSign,
-  Building2,
-  Users,
-  Settings,
-  FileText,
-  BarChart3,
-  CreditCard,
-  LogOut,
-  Briefcase,
-  ChevronDown,
-  Mail,
-  Bot,
-  Megaphone,
-  Activity,
-  PenTool,
-  FileCode,
-  Palette,
-  Package,
-  Ticket,
-  PanelLeft,
-  ClipboardList,
-  Image as ImageIcon
+  LayoutDashboard, BarChart3, Users, Building2, Briefcase, ClipboardList, DollarSign, Package, FileText,
+  Megaphone, PenLine, Mail, Bot, Settings, LogOut, Search, ExternalLink, Menu,
 } from "lucide-react";
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarProvider,
-  SidebarInset,
-  useSidebar,
-  SidebarMenuSub,
-  SidebarMenuSubItem,
-  SidebarMenuSubButton,
-  SidebarFooter,
-  SidebarTrigger,
-
-} from "@/components/ui/sidebar";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { supabase } from "@/integrations/supabase/client";
 import { AdminLanguageProvider } from "@/contexts/LanguageContext";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import AdminSearch from "@/components/admin/AdminSearch";
+import { cn } from "@/lib/utils";
 
-interface SubMenuItem {
-  title: string;
-  url: string;
-  icon: React.ComponentType<{ className?: string }>;
-}
+type Icon = React.ComponentType<{ className?: string }>;
+interface NavItem { title: string; url: string; icon: Icon; badge?: "verify"; sub?: { title: string; url: string }[] }
+interface NavGroup { label?: string; items: NavItem[] }
 
-interface MenuItem {
-  title: string;
-  url: string;
-  icon: React.ComponentType<{ className?: string }>;
-  subItems?: SubMenuItem[];
-}
-
-interface MenuGroup {
-  group: string;
-  items: MenuItem[];
-  color: string;
-}
-
-const adminMenuItems: MenuGroup[] = [
-  { 
-    group: "Overview",
-    color: "text-blue-500",
-    items: [
-      { title: "Dashboard", url: "/admin/dashboard", icon: LayoutDashboard },
-      { title: "Analytics", url: "/admin/analytics", icon: BarChart3 },
-    ]
-  },
-  {
-    group: "Management",
-    color: "text-emerald-500",
-    items: [
-      { title: "Users", url: "/admin/users", icon: Users },
-      { title: "Companies", url: "/admin/companies", icon: Building2 },
-      { title: "Jobs", url: "/admin/jobs", icon: Briefcase },
-      { title: "Applications", url: "/admin/applications", icon: ClipboardList },
-    ]
-  },
-  {
-    group: "Revenue",
-    color: "text-amber-500",
-    items: [
-      { title: "Transactions", url: "/admin/revenue", icon: DollarSign },
-      { title: "Packages", url: "/admin/subscriptions", icon: Package },
-      { 
-        title: "Ads", 
-        url: "/admin/ads", 
-        icon: Megaphone,
-        subItems: [
-          { title: "Banners", url: "/admin/banners", icon: ImageIcon },
-          { title: "Ad Products", url: "/admin/ads", icon: Package },
-          { title: "Ad Analytics", url: "/admin/ad-analytics", icon: Activity },
-          { title: "Promo Codes", url: "/admin/promo-codes", icon: Ticket },
-        ]
-      },
-      { 
-        title: "Invoices", 
-        url: "/admin/invoices", 
-        icon: FileText,
-        subItems: [
-          { title: "All Invoices", url: "/admin/invoices", icon: FileText },
-          { title: "Billing Settings", url: "/admin/billing-settings", icon: Settings },
-        ]
-      },
-    ]
-  },
-  {
-    group: "Content & AI",
-    color: "text-purple-500",
-    items: [
-      { 
-        title: "Blog", 
-        url: "/admin/blog", 
-        icon: FileText,
-        subItems: [
-          { title: "All Posts", url: "/admin/blog", icon: FileText },
-          { title: "Content Generator", url: "/admin/content-generator", icon: PenTool },
-        ]
-      },
-      { 
-        title: "AI Agent", 
-        url: "/admin/ai-agent", 
-        icon: Bot,
-        subItems: [
-          { title: "Dashboard", url: "/admin/ai-agent", icon: LayoutDashboard },
-          { title: "API Logs", url: "/admin/ai-agent/logs", icon: FileCode },
-          { title: "Analytics", url: "/admin/ai-agent/analytics", icon: Activity },
-        ]
-      },
-      { 
-        title: "Marketing", 
-        url: "/admin/marketing-agent", 
-        icon: Megaphone,
-        subItems: [
-          { title: "Outreach Agent", url: "/admin/marketing-agent", icon: Bot },
-          { title: "Email Campaigns", url: "/admin/emails", icon: Mail },
-        ]
-      },
-    ]
-  },
-  {
-    group: "Settings",
-    color: "text-slate-500",
-    items: [
-      { title: "AI Resume Builder", url: "/admin/resume-builder", icon: FileText },
-      { title: "Documents", url: "/admin/documents", icon: FileText },
-      { title: "Templates", url: "/admin/templates", icon: Palette },
-      { title: "System Settings", url: "/admin/settings", icon: Settings },
-    ]
-  }
+// Matches the sidebar in the Admin board of the Jobs.al Redesign canvas.
+// Pages that used to have their own menu entries live as sub-links under their section.
+const NAV: NavGroup[] = [
+  { items: [
+    { title: "Overview", url: "/admin/dashboard", icon: LayoutDashboard },
+    { title: "Analytics", url: "/admin/analytics", icon: BarChart3 },
+  ] },
+  { label: "Marketplace", items: [
+    { title: "Users", url: "/admin/users", icon: Users },
+    { title: "Companies", url: "/admin/companies", icon: Building2, badge: "verify" },
+    { title: "Jobs", url: "/admin/jobs", icon: Briefcase },
+    { title: "Applications", url: "/admin/applications", icon: ClipboardList },
+  ] },
+  { label: "Money", items: [
+    { title: "Payments", url: "/admin/revenue", icon: DollarSign },
+    { title: "Packages & offers", url: "/admin/subscriptions", icon: Package },
+    { title: "Invoices", url: "/admin/invoices", icon: FileText, sub: [
+      { title: "All invoices", url: "/admin/invoices" },
+      { title: "Billing settings", url: "/admin/billing-settings" },
+    ] },
+    { title: "Ads & banners", url: "/admin/banners", icon: Megaphone, sub: [
+      { title: "Banners", url: "/admin/banners" },
+      { title: "Ad products", url: "/admin/ads" },
+      { title: "Ad analytics", url: "/admin/ad-analytics" },
+      { title: "Promo codes", url: "/admin/promo-codes" },
+    ] },
+  ] },
+  { label: "Growth", items: [
+    { title: "Blog", url: "/admin/blog", icon: PenLine, sub: [
+      { title: "All posts", url: "/admin/blog" },
+      { title: "Content generator", url: "/admin/content-generator" },
+    ] },
+    { title: "Emails & outreach", url: "/admin/emails", icon: Mail, sub: [
+      { title: "Email campaigns", url: "/admin/emails" },
+      { title: "Outreach agent", url: "/admin/marketing-agent" },
+    ] },
+    { title: "AI tools", url: "/admin/ai-agent", icon: Bot, sub: [
+      { title: "AI agent", url: "/admin/ai-agent" },
+      { title: "API logs", url: "/admin/ai-agent/logs" },
+      { title: "AI analytics", url: "/admin/ai-agent/analytics" },
+    ] },
+  ] },
+  { label: "System", items: [
+    { title: "Settings", url: "/admin/settings", icon: Settings, sub: [
+      { title: "System settings", url: "/admin/settings" },
+      { title: "CV builder", url: "/admin/resume-builder" },
+      { title: "Documents", url: "/admin/documents" },
+      { title: "Templates", url: "/admin/templates" },
+    ] },
+  ] },
 ];
 
-function AdminSidebar() {
-  const { state, toggleSidebar } = useSidebar();
-  const { signOut, user } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const collapsed = state === 'collapsed';
-  const [openSections, setOpenSections] = useState<string[]>(['Overview', 'Management', 'Revenue', 'Content & AI', 'Settings']);
-  const [openSubMenus, setOpenSubMenus] = useState<string[]>([]);
+const onPath = (path: string, url: string) => path === url || path.startsWith(url + "/");
+const itemActive = (path: string, item: NavItem) =>
+  (item.url === "/admin/dashboard" && (path === "/admin" || path === "/admin/")) ||
+  (item.sub ? item.sub.some((s) => onPath(path, s.url)) : onPath(path, item.url));
 
-  // Auto-open submenu if current route matches
-  useEffect(() => {
-    adminMenuItems.forEach(section => {
-      section.items.forEach(item => {
-        if (item.subItems?.some(sub => location.pathname === sub.url || location.pathname.startsWith(sub.url + '/'))) {
-          setOpenSubMenus(prev => prev.includes(item.title) ? prev : [...prev, item.title]);
-        }
-      });
-    });
-  }, [location.pathname]);
-
-  const handleSignOut = async () => {
-    await signOut();
-    navigate('/');
-  };
-
-  const toggleSection = (section: string) => {
-    setOpenSections(prev => 
-      prev.includes(section) 
-        ? prev.filter(s => s !== section)
-        : [...prev, section]
-    );
-  };
-
-  const toggleSubMenu = (title: string) => {
-    setOpenSubMenus(prev =>
-      prev.includes(title)
-        ? prev.filter(t => t !== title)
-        : [...prev, title]
-    );
-  };
-
-  const isActiveRoute = (url: string, subItems?: SubMenuItem[]) => {
-    if (subItems) {
-      return subItems.some(sub => location.pathname === sub.url || location.pathname.startsWith(sub.url + '/'));
-    }
-    return location.pathname === url;
-  };
+function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
+  const { pathname } = useLocation();
+  const { data: toVerify } = useQuery({
+    queryKey: ["admin-companies-to-verify"],
+    queryFn: async () => {
+      const { count } = await supabase
+        .from("companies")
+        .select("id", { count: "exact", head: true })
+        .eq("is_verified", false)
+        .not("name", "ilike", "%(Draft)%");
+      return count ?? 0;
+    },
+    staleTime: 60_000,
+  });
 
   return (
-    <Sidebar collapsible="icon" className="border-r bg-sidebar">
-      <SidebarContent className="px-2 pt-2">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              onClick={toggleSidebar}
-              tooltip="Toggle sidebar"
-              className="rounded-lg hover:bg-sidebar-accent hover:translate-x-0.5 transition-all duration-200"
-            >
-              <PanelLeft className="h-4 w-4" />
-              <span>Toggle Sidebar</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-
-        {adminMenuItems.map((section) => (
-          <Collapsible
-            key={section.group}
-            open={openSections.includes(section.group)}
-            onOpenChange={() => toggleSection(section.group)}
-            className="group/collapsible"
-          >
-            <SidebarGroup className="py-2">
-              <SidebarGroupLabel asChild>
-                <CollapsibleTrigger className="flex w-full items-center justify-between hover:bg-sidebar-accent rounded-lg px-3 py-2 transition-colors">
-                  <div className="flex items-center gap-2">
-                    <div className={`h-2 w-2 rounded-full ${section.color.replace('text-', 'bg-')}`} />
-                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      {section.group}
-                    </span>
-                  </div>
-                  {!collapsed && (
-                    <ChevronDown className="h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 group-data-[state=open]/collapsible:rotate-180" />
+    <nav aria-label="Admin" className="flex flex-col gap-0.5">
+      {NAV.map((group, gi) => (
+        <div key={gi} className="flex flex-col gap-0.5">
+          {group.label && (
+            <span className="px-3 pb-1.5 pt-4 text-[11px] font-bold uppercase tracking-[1px] text-muted-foreground">{group.label}</span>
+          )}
+          {group.items.map((item) => {
+            const active = itemActive(pathname, item);
+            const Icon = item.icon;
+            return (
+              <div key={item.title}>
+                <Link
+                  to={item.url}
+                  onClick={onNavigate}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "flex min-h-[40px] items-center gap-3 rounded-[10px] px-3 text-sm font-medium transition-colors",
+                    active ? "bg-ink text-white" : "text-[#33373F] hover:bg-[#F1EFEB]",
                   )}
-                </CollapsibleTrigger>
-              </SidebarGroupLabel>
-              <CollapsibleContent>
-                <SidebarGroupContent className="mt-1">
-                  <SidebarMenu>
-                    {section.items.map((item) => (
-                      <SidebarMenuItem key={item.title}>
-                        {item.subItems ? (
-                          <Collapsible 
-                            open={openSubMenus.includes(item.title)}
-                            onOpenChange={() => toggleSubMenu(item.title)}
-                            className="w-full"
-                          >
-                            <CollapsibleTrigger asChild>
-                              <SidebarMenuButton 
-                                className={`w-full justify-between rounded-lg transition-all duration-200 ${
-                                  isActiveRoute(item.url, item.subItems)
-                                    ? 'bg-primary/10 text-primary border-l-2 border-primary font-medium'
-                                    : 'hover:bg-sidebar-accent hover:translate-x-0.5'
-                                }`}
-                                isActive={isActiveRoute(item.url, item.subItems)}
-                              >
-                                <span className="flex items-center gap-2.5">
-                                  <item.icon className={`h-4 w-4 ${isActiveRoute(item.url, item.subItems) ? section.color : ''}`} />
-                                  <span>{item.title}</span>
-                                </span>
-                                <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${openSubMenus.includes(item.title) ? 'rotate-180' : ''}`} />
-                              </SidebarMenuButton>
-                            </CollapsibleTrigger>
-                            <CollapsibleContent>
-                              <SidebarMenuSub className="ml-4 mt-1 border-l border-sidebar-border pl-3">
-                                {item.subItems.map((subItem) => (
-                                  <SidebarMenuSubItem key={subItem.title}>
-                                    <SidebarMenuSubButton 
-                                      asChild 
-                                      isActive={location.pathname === subItem.url}
-                                      className={`rounded-md transition-all duration-200 ${
-                                        location.pathname === subItem.url
-                                          ? 'bg-primary/10 text-primary font-medium'
-                                          : 'hover:bg-sidebar-accent'
-                                      }`}
-                                    >
-                                      <NavLink to={subItem.url} className="flex items-center gap-2">
-                                        <subItem.icon className="h-3.5 w-3.5" />
-                                        <span>{subItem.title}</span>
-                                      </NavLink>
-                                    </SidebarMenuSubButton>
-                                  </SidebarMenuSubItem>
-                                ))}
-                              </SidebarMenuSub>
-                            </CollapsibleContent>
-                          </Collapsible>
-                        ) : (
-                          <SidebarMenuButton 
-                            asChild 
-                            isActive={location.pathname === item.url}
-                            className={`rounded-lg transition-all duration-200 ${
-                              location.pathname === item.url
-                                ? 'bg-primary/10 text-primary border-l-2 border-primary font-medium'
-                                : 'hover:bg-sidebar-accent hover:translate-x-0.5'
-                            }`}
-                          >
-                            <NavLink to={item.url} className="flex items-center gap-2.5">
-                              <item.icon className={`h-4 w-4 ${location.pathname === item.url ? section.color : ''}`} />
-                              <span>{item.title}</span>
-                            </NavLink>
-                          </SidebarMenuButton>
+                >
+                  <Icon className="h-[18px] w-[18px] shrink-0" />
+                  <span className="truncate">{item.title}</span>
+                  {item.badge === "verify" && !!toVerify && (
+                    <span className={cn("ml-auto whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold", active ? "bg-white/15 text-white" : "bg-[#FFF3DF] text-[#8A5300]")}>
+                      {toVerify} to verify
+                    </span>
+                  )}
+                </Link>
+                {item.sub && active && (
+                  <div className="ml-[21px] mt-0.5 flex flex-col gap-0.5 border-l border-border pl-3">
+                    {item.sub.map((s) => (
+                      <Link
+                        key={s.url}
+                        to={s.url}
+                        onClick={onNavigate}
+                        aria-current={onPath(pathname, s.url) ? "page" : undefined}
+                        className={cn(
+                          "flex min-h-[32px] items-center rounded-lg px-2.5 text-[13px]",
+                          onPath(pathname, s.url) ? "font-semibold text-ink" : "text-muted-foreground hover:bg-[#F1EFEB] hover:text-ink",
                         )}
-                      </SidebarMenuItem>
+                      >
+                        {s.title}
+                      </Link>
                     ))}
-                  </SidebarMenu>
-                </SidebarGroupContent>
-              </CollapsibleContent>
-            </SidebarGroup>
-          </Collapsible>
-        ))}
-      </SidebarContent>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </nav>
+  );
+}
 
-      {/* Footer */}
-      <SidebarFooter className="border-t border-sidebar-border p-3">
-        {!collapsed && (
-          <div className="flex items-center gap-3 px-2 py-2 mb-2 rounded-lg bg-sidebar-accent/50">
-            <Avatar className="h-9 w-9 border-2 border-primary/20">
-              <AvatarFallback className="bg-primary/10 text-primary text-sm font-semibold">
-                {user?.email?.charAt(0).toUpperCase() || 'A'}
-              </AvatarFallback>
-            </Avatar>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium truncate">{user?.email?.split('@')[0] || 'Admin'}</p>
-              <p className="text-xs text-muted-foreground">Administrator</p>
-            </div>
-          </div>
-        )}
-        <Button
-          variant="ghost"
-          className="w-full justify-start gap-2 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-          onClick={handleSignOut}
-        >
-          <LogOut className="h-4 w-4" />
-          {!collapsed && <span>Sign Out</span>}
-        </Button>
-      </SidebarFooter>
-    </Sidebar>
+function Logo() {
+  return (
+    <Link to="/admin/dashboard" className="flex h-11 items-center px-3 font-display text-[22px] font-bold text-ink">
+      jobs<span className="text-brand-red">.al</span>
+      <span className="ml-2 rounded-md bg-[#F1EFEB] px-2 py-0.5 font-sans text-xs font-semibold text-ink-soft">Admin</span>
+    </Link>
   );
 }
 
 export default function AdminLayout() {
-  const { user, userRole, loading } = useAuth();
+  const { user, userRole, loading, signOut } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   // Wait for both auth session AND role lookup before deciding.
   const roleResolving = !!user && userRole === null;
 
   useEffect(() => {
     if (loading || roleResolving) return;
     if (!user) {
-      navigate('/auth');
+      navigate("/auth");
       return;
     }
-    if (userRole !== 'admin') {
-      navigate('/');
+    if (userRole !== "admin") {
+      navigate("/");
       toast.error("Access denied");
     }
   }, [loading, roleResolving, user, userRole, navigate]);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   if (loading || roleResolving) return null;
-  if (!user || userRole !== 'admin') return null;
+  if (!user || userRole !== "admin") return null;
+
+  const initial = (user.email || "A").charAt(0).toUpperCase();
 
   return (
     <AdminLanguageProvider>
-    <SidebarProvider defaultOpen={true}>
-      <div className="min-h-screen flex w-full">
-        <AdminSidebar />
-        <SidebarInset className="flex-1">
-          <header className="h-12 border-b flex md:hidden items-center px-4 bg-card/50 backdrop-blur-sm sticky top-0 z-10">
-            <SidebarTrigger />
+      <div className="flex min-h-screen w-full bg-paper font-sans text-ink">
+        <aside className="sticky top-0 hidden h-screen w-[250px] shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border bg-white px-3 py-[18px] lg:flex">
+          <Logo />
+          <div className="mt-2"><SidebarNav /></div>
+        </aside>
+
+        <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+          <SheetContent side="left" className="w-[270px] overflow-y-auto bg-white p-3">
+            <SheetTitle className="sr-only">Admin menu</SheetTitle>
+            <Logo />
+            <div className="mt-2"><SidebarNav onNavigate={() => setMenuOpen(false)} /></div>
+          </SheetContent>
+        </Sheet>
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-paper/90 px-4 backdrop-blur sm:px-8">
+            <button type="button" onClick={() => setMenuOpen(true)} aria-label="Open menu" className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-border bg-white lg:hidden">
+              <Menu className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              className="flex h-10 max-w-[480px] flex-1 items-center gap-2.5 rounded-[10px] border border-border bg-white px-3 text-left text-sm text-muted-foreground hover:border-[#CFCBC4]"
+            >
+              <Search className="h-4 w-4 shrink-0" />
+              <span className="truncate">Search users, companies, jobs, invoices</span>
+              <span className="ml-auto hidden rounded-md bg-[#F1EFEB] px-2 py-0.5 text-xs font-semibold text-ink-soft sm:inline">Ctrl K</span>
+            </button>
+            <span className="flex-1" />
+            <a href="/" target="_blank" rel="noreferrer" className="hidden items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink sm:flex">
+              View site <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+            <DropdownMenu>
+              <DropdownMenuTrigger aria-label="Account" className="flex h-9 w-9 items-center justify-center rounded-full bg-ink text-sm font-bold text-white">
+                {initial}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="font-normal">
+                  <div className="text-sm font-semibold">{user.email?.split("@")[0]}</div>
+                  <div className="truncate text-xs text-muted-foreground">{user.email}</div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={async () => { await signOut(); navigate("/"); }} className="text-brand-red">
+                  <LogOut className="mr-2 h-4 w-4" /> Sign out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </header>
 
-          <main className="flex-1 overflow-auto bg-muted/30">
+          <main className="min-w-0 flex-1">
             <ErrorBoundary key={location.pathname}>
               <Outlet />
             </ErrorBoundary>
           </main>
-        </SidebarInset>
+        </div>
       </div>
-    </SidebarProvider>
+      <AdminSearch open={searchOpen} onOpenChange={setSearchOpen} />
     </AdminLanguageProvider>
   );
 }

@@ -21,7 +21,7 @@ export function filterApplications(apps: AdminApplication[], f: AppFilters): Adm
   const from = f.from ? new Date(f.from + "T00:00:00").getTime() : null;
   const to = f.to ? new Date(f.to + "T23:59:59.999").getTime() : null;
   return apps.filter((a) => {
-    if (q && !`${a.applicant_name ?? ""} ${a.applicant_email ?? ""}`.toLowerCase().includes(q)) return false;
+    if (q && !`${a.applicant_name ?? ""} ${a.applicant_email ?? ""} ${a.job_title ?? ""} ${a.company_name ?? ""}`.toLowerCase().includes(q)) return false;
     const t = new Date(a.created_at).getTime();
     if (from !== null && t < from) return false;
     if (to !== null && t > to) return false;
@@ -66,4 +66,34 @@ export function groupByApplicant(apps: AdminApplication[]): ApplicantGroup[] {
     if (a.created_at > g.latest) g.latest = a.created_at;
   }
   return [...m.values()].sort((x, y) => y.count - x.count || (y.latest > x.latest ? 1 : -1));
+}
+
+export interface UnreadByCompany { companyId: string; companyName: string; unread: number; oldestDays: number }
+
+/** Unread applications grouped by company, optionally only those older than `minDays`. Largest first. */
+export function unreadByCompany(apps: AdminApplication[], minDays = 0, now = new Date()): UnreadByCompany[] {
+  const m = new Map<string, UnreadByCompany>();
+  for (const a of apps) {
+    if (!a.company_id || isViewed(a)) continue;
+    const age = Math.floor((now.getTime() - new Date(a.created_at).getTime()) / DAY);
+    if (age < minDays) continue;
+    const g = m.get(a.company_id) ?? { companyId: a.company_id, companyName: a.company_name || "Unnamed company", unread: 0, oldestDays: 0 };
+    g.unread++;
+    g.oldestDays = Math.max(g.oldestDays, age);
+    m.set(a.company_id, g);
+  }
+  return [...m.values()].sort((x, y) => y.unread - x.unread);
+}
+
+/** Loads every application through the admin RPC, 1000 rows at a time. */
+export async function loadAllApplications(rpc: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<AdminApplication[] | null> {
+  const all: AdminApplication[] = [];
+  for (let off = 0; ; off += 1000) {
+    const { data, error } = await rpc(off, off + 999);
+    if (error) return all.length ? all : null;
+    const rows = (data as AdminApplication[]) || [];
+    all.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  return all;
 }

@@ -88,7 +88,7 @@ const safeFormat = (value: string | Date | null | undefined, fmt: string) => {
 
 export default function AdminInvoices() {
   const queryClient = useQueryClient();
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(() => new URLSearchParams(window.location.search).get("q") || "");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);

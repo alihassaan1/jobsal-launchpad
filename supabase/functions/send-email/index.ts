@@ -3,7 +3,7 @@ import { Resend } from "https://esm.sh/resend@2.0.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { packageTemplates } from "./packageTemplates.ts";
 import { lifecycleTemplates } from "./templates.ts";
-import { adminEnglishTemplates, subscriberTemplates } from "./subscriberTemplates.ts";
+import { adminEnglishTemplates, employerTemplates, subscriberTemplates } from "./subscriberTemplates.ts";
 import { EYEBROW_SLOT, eyebrowRow, wrapEmail } from "../_shared/emailLayout.ts";
 import { requireAdmin, requireInternal } from "../_shared/auth.ts";
 import { sanitizeEmailData } from "../_shared/emailSecurity.ts";
@@ -25,8 +25,12 @@ function getEmailTemplate(templateSlug: string, data: Record<string, string>, to
     ...lifecycleTemplates(data),
     ...packageTemplates(data, (c, preheader) => wrapEmail(c, { preheader })),
     ...subscriberTemplates(toAdmin ? { ...data, language: "en" } : data),
+    ...employerTemplates(data),
   };
-  return templates[templateSlug] || templates["welcome"];
+  const template = templates[templateSlug];
+  // An unknown slug must never fall back to another email (it used to send "welcome").
+  if (!template) throw new Error(`Unknown email template: ${templateSlug}`);
+  return template;
 }
 
 // The small label above each email's headline: [Albanian, English].
@@ -56,6 +60,7 @@ const EYEBROWS: Record<string, [string, string]> = {
   "subscription-expired": ["Abonimi", "Subscription"],
   "ad-performance-weekly": ["Raporti javor", "Weekly report"],
   "admin-payment-notification": ["Pagesë e re", "New payment"],
+  "employer-unread-reminder": ["Aplikime të palexuara", "Unread applications"],
 };
 
 // Alerts to site admins (and the info@ inbox) are sent in English.

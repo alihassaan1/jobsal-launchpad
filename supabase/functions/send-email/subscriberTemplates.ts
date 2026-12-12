@@ -117,3 +117,27 @@ export function adminEnglishTemplates(d: D): Record<string, T> {
     },
   };
 }
+
+/** Admin-triggered nudge to an employer who has unread applications (Albanian, with an English line). */
+export function employerTemplates(d: D): Record<string, T> {
+  const n = Number(d.count || 0) || 0;
+  const days = Number(d.oldestDays || 0) || 0;
+  return {
+    "employer-unread-reminder": {
+      subject: n === 1
+        ? `Keni 1 aplikim të palexuar në Jobs.al / 1 unread application`
+        : `Keni ${n} aplikime të palexuara në Jobs.al / ${n} unread applications`,
+      html: wrapEmail(
+        h1(n === 1 ? "Një kandidat po pret përgjigje" : "Kandidatët po presin përgjigje", d.companyName || undefined)
+        + p(`Përshëndetje${d.employerName ? ` ${d.employerName}` : ""},`)
+        + p(n === 1
+          ? `Keni <b>1 aplikim</b> në Jobs.al që nuk është hapur ende${days > 1 ? ` (prej ${days} ditësh)` : ""}.`
+          : `Keni <b>${n} aplikime</b> në Jobs.al që nuk janë hapur ende${days > 1 ? `, më i vjetri prej ${days} ditësh` : ""}.`)
+        + p("Kandidatët që marrin përgjigje shpejt kanë më shumë gjasa ta pranojnë ofertën. Edhe një përgjigje e shkurtër, po ose jo, bën diferencë.")
+        + button("Shiko aplikimet", "https://jobs.al/dashboard")
+        + p(`<span lang="en">English: you have ${n} unread application${n === 1 ? "" : "s"} on Jobs.al. <a href="https://jobs.al/en/dashboard" style="color:#CF1F2A;">Open your dashboard</a>.</span>`, true),
+        { preheader: n === 1 ? "Një kandidat ka aplikuar dhe pret përgjigje." : `${n} kandidatë kanë aplikuar dhe presin përgjigje.` },
+      ),
+    },
+  };
+}
