@@ -1,14 +1,9 @@
 import BannerSlot from "@/components/BannerSlot";
-import { htmlToPlainText } from "@/lib/utils";
-import { useState, useEffect, Fragment } from "react";
+import { htmlToPlainText, cn } from "@/lib/utils";
+import { useState, Fragment } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Briefcase, MapPin, Banknote, Building2, Search, Clock } from "lucide-react";
+import { Search, Bookmark, Facebook } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { Link, useNavigate } from "@/lib/router";
 import { useAuth } from "@/contexts/AuthContext";
@@ -16,47 +11,72 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { Helmet } from "react-helmet";
 import { JOB_CATEGORIES, ALBANIAN_CITIES } from "@/lib/i18n";
 import Navigation from "@/components/Navigation";
+import Footer from "@/components/Footer";
+
+const JOB_TYPES = [
+  { value: "full_time", sq: "Me kohë të plotë", en: "Full-time" },
+  { value: "part_time", sq: "Me kohë të pjesshme", en: "Part-time" },
+  { value: "contract", sq: "Kontratë", en: "Contract" },
+  { value: "internship", sq: "Praktikë", en: "Internship" },
+  { value: "freelance", sq: "Freelance", en: "Freelance" },
+];
+
+const AVATAR_PALETTE = [
+  { bg: "#EAF1FB", fg: "#1D4F91" },
+  { bg: "#FCEDEE", fg: "#A8141F" },
+  { bg: "#FFF3DF", fg: "#8A5300" },
+  { bg: "#E9F6EE", fg: "#1F6B3E" },
+  { bg: "#EEF0F3", fg: "#4A4F59" },
+];
+function avatarColor(seed: string) {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return AVATAR_PALETTE[h % AVATAR_PALETTE.length];
+}
+function initials(name?: string) {
+  if (!name) return "J";
+  return name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+}
+function timeAgo(dateStr: string, L: (sq: string, en: string) => string) {
+  const days = Math.max(0, Math.floor((Date.now() - new Date(dateStr).getTime()) / 86400000));
+  if (days === 0) return L("sot", "today");
+  if (days === 1) return L("1 ditë më parë", "1 day ago");
+  return L(`${days} ditë më parë`, `${days} days ago`);
+}
 
 const Jobs = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { language, t } = useLanguage();
+  const { language, t, L } = useLanguage();
   const [searchParams] = useSearchParams();
-  
-  // Initialize state from URL query parameters
-  const [searchTerm, setSearchTerm] = useState(searchParams.get('q') || "");
-  const [category, setCategory] = useState(searchParams.get('category') || "all");
-  const [location, setLocation] = useState(searchParams.get('location') || "all")
-  const [jobType, setJobType] = useState("all");
+
+  const [searchTerm, setSearchTerm] = useState(searchParams.get("q") || "");
+  const [category, setCategory] = useState(searchParams.get("category") || "all");
+  const [location, setLocation] = useState(searchParams.get("location") || "all");
+  const [jobTypes, setJobTypes] = useState<string[]>([]);
+  const [salaryOnly, setSalaryOnly] = useState(false);
+  const [sort, setSort] = useState<"newest" | "salary">("newest");
+  const [page, setPage] = useState(0);
+  const PAGE_SIZE = 10;
 
   const { data: jobs, isLoading } = useQuery({
-    queryKey: ["jobs", searchTerm, category, location, jobType],
+    queryKey: ["jobs", searchTerm, category, location, jobTypes, salaryOnly, sort],
     queryFn: async () => {
       let query = supabase
         .from("jobs_public")
-        .select(`
-          *,
-          companies:companies_public(
-            name,
-            logo_url,
-            location
-          )
-        `)
-        .eq("is_active", true)
-        .order("created_at", { ascending: false });
+        .select(`*, companies:companies_public(name, logo_url, location)`)
+        .eq("is_active", true);
 
-      if (searchTerm) {
-        query = query.ilike("title", `%${searchTerm}%`);
-      }
-      if (category !== "all") {
-        query = query.eq("category", category);
-      }
-      if (location !== "all") {
-        query = query.ilike("location", `%${location}%`);
-      }
-      if (jobType !== "all") {
-        query = query.eq("job_type", jobType as any);
-      }
+      if (searchTerm) query = query.ilike("title", `%${searchTerm}%`);
+      if (category !== "all") query = query.eq("category", category);
+      if (location !== "all") query = query.ilike("location", `%${location}%`);
+      if (jobTypes.length === 1) query = query.eq("job_type", jobTypes[0] as any);
+      else if (jobTypes.length > 1) query = query.in("job_type", jobTypes as any);
+      if (salaryOnly) query = query.eq("is_salary_visible", true).not("salary_min", "is", null);
+
+      query = sort === "salary"
+        ? query.order("salary_min", { ascending: false, nullsFirst: false })
+        : query.order("created_at", { ascending: false });
 
       const { data, error } = await query;
       if (error) throw error;
@@ -64,222 +84,253 @@ const Jobs = () => {
     },
   });
 
-  const formatSalary = (min: number | null, max: number | null, currency: string) => {
-    if (!min && !max) return t('jobs.negotiable');
-    if (min && max) return `${currency}${min.toLocaleString()} - ${currency}${max.toLocaleString()}`;
-    if (min) return `From ${currency}${min.toLocaleString()}`;
-    return `Up to ${currency}${max?.toLocaleString()}`;
+  const toggleJobType = (value: string) =>
+    setJobTypes((cur) => (cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value]));
+
+  const clearAll = () => {
+    setSearchTerm(""); setCategory("all"); setLocation("all"); setJobTypes([]); setSalaryOnly(false); setSort("newest"); setPage(0);
   };
 
-  const getJobTypeColor = (type: string) => {
-    const colors: Record<string, string> = {
-      full_time: "bg-green-100 text-green-800",
-      part_time: "bg-blue-100 text-blue-800",
-      contract: "bg-purple-100 text-purple-800",
-      internship: "bg-orange-100 text-orange-800",
-      freelance: "bg-pink-100 text-pink-800",
-    };
-    return colors[type] || "bg-gray-100 text-gray-800";
+  const activeFilterCount = [category !== "all", location !== "all", jobTypes.length > 0, salaryOnly].filter(Boolean).length;
+
+  const formatSalary = (job: any) => {
+    if (!job.is_salary_visible || !job.salary_min) return null;
+    const cur = job.salary_currency === "EUR" ? "€" : (job.salary_currency ? job.salary_currency + " " : "€");
+    return job.salary_max && job.salary_max !== job.salary_min
+      ? `${cur}${job.salary_min.toLocaleString()}–${job.salary_max.toLocaleString()} ${L("/ muaj", "/ month")}`
+      : `${cur}${job.salary_min.toLocaleString()} ${L("/ muaj", "/ month")}`;
   };
 
-  const getJobTypeLabel = (type: string) => {
-    const labels: Record<string, { sq: string; en: string }> = {
-      full_time: { sq: 'Kohë e Plotë', en: 'Full Time' },
-      part_time: { sq: 'Kohë e Pjesshme', en: 'Part Time' },
-      contract: { sq: 'Kontratë', en: 'Contract' },
-      internship: { sq: 'Praktikë', en: 'Internship' },
-      freelance: { sq: 'Freelance', en: 'Freelance' },
-    };
-    return labels[type]?.[language] || type.replace("_", " ");
+  const jobTypeLabel = (value: string) => {
+    const match = JOB_TYPES.find((j) => j.value === value);
+    return match ? L(match.sq, match.en) : value?.replace(/_/g, " ");
   };
+
+  const total = jobs?.length || 0;
+  const pageJobs = jobs?.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE) || [];
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
     <>
       <Helmet>
-        <title>{language === 'sq' ? 'Pune në Shqipëri — Vende Pune në Tiranë & Të Gjitha Qytetet | Jobs.al' : 'Job Openings in Albania | Find Jobs in Tirana & All Cities | Jobs.al'}</title>
-        <meta name="description" content={language === 'sq' 
-          ? 'Kërko vende pune në Shqipëri. Gjej pozicione me kohë të plotë, të pjesshme dhe në distancë në Tiranë, Durrës dhe qytete të tjera. Apliko online tani.'
-          : 'Search job openings & vacancies in Albania. Find full-time, part-time & remote job opportunities in Tirana, Durres & all cities. Hiring now — apply online today.'
-        } />
+        <title>{language === "sq" ? "Pune në Shqipëri | Vende Pune në Tiranë & Të Gjitha Qytetet | Jobs.al" : "Job Openings in Albania | Find Jobs in Tirana & All Cities | Jobs.al"}</title>
+        <meta
+          name="description"
+          content={
+            language === "sq"
+              ? "Kërko vende pune në Shqipëri. Gjej pozicione me kohë të plotë, të pjesshme dhe në distancë në Tiranë, Durrës dhe qytete të tjera. Apliko online tani."
+              : "Search job openings & vacancies in Albania. Find full-time, part-time & remote job opportunities in Tirana, Durres & all cities. Hiring now, apply online today."
+          }
+        />
         <meta name="keywords" content="job vacancies, jobs in albania, jobs in tirana, full time jobs, jobs hiring near me, albania jobs, pune shqiperi, job openings, job opportunities, vacancies albania, albania job apply, hiring in albania, job offers albania, english speaking jobs albania" />
         <link rel="canonical" href="https://jobs.al/jobs" />
-        <meta property="og:title" content={language === 'sq' ? 'Vende Pune në Shqipëri | Jobs.al' : 'Job Openings in Albania | Jobs.al'} />
+        <meta property="og:title" content={language === "sq" ? "Vende Pune në Shqipëri | Jobs.al" : "Job Openings in Albania | Jobs.al"} />
         <meta property="og:description" content="Browse and apply to hundreds of job openings & vacancies across Albania. Full-time, part-time & remote opportunities." />
         <meta property="og:url" content="https://jobs.al/jobs" />
         <meta property="og:image" content="https://jobs.al/og-image.jpg" />
       </Helmet>
-      <div className="min-h-screen bg-background">
-      <Navigation />
 
-      {/* Hero Section */}
-      <section className="bg-gradient-to-br from-primary/10 via-background to-background py-12">
-        <div className="container mx-auto px-4">
-          <h1 className="text-4xl font-bold mb-4">{t('jobs.title')}</h1>
-          <p className="text-xl text-muted-foreground mb-8">
-            {t('jobs.subtitle')}
-          </p>
+      <div className="flex min-h-screen flex-col bg-background">
+        <Navigation />
 
-          {/* Search and Filters */}
-          <div className="bg-card rounded-lg shadow-lg p-6 space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <div className="md:col-span-2">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-                  <Input
-                    placeholder={t('jobs.searchPlaceholder')}
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10"
-                  />
-                </div>
-              </div>
-              <Select value={category} onValueChange={setCategory}>
-                <SelectTrigger>
-                  <SelectValue placeholder={t('jobs.allCategories')} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t('jobs.allCategories')}</SelectItem>
-                  {JOB_CATEGORIES.map((cat) => (
-                    <SelectItem key={cat.key} value={cat.en}>
-                      {cat.icon} {cat[language]}
-                    </SelectItem>
+        <section className="border-b border-border bg-paper">
+          <div className="mx-auto flex max-w-[1240px] flex-col gap-5 px-4 py-10 min-[640px]:px-6 lg:px-8">
+            <h1 className="m-0 font-display text-3xl tracking-[-1.2px] sm:text-4xl">{L("Punë në Shqipëri", "Jobs in Albania")}</h1>
+            <form
+              role="search"
+              onSubmit={(e) => { e.preventDefault(); setPage(0); }}
+              className="flex flex-wrap gap-2 rounded-2xl border border-border bg-white p-2"
+            >
+              <label className="flex h-12 flex-[2_1_260px] items-center gap-2.5 px-3">
+                <Search className="h-5 w-5 shrink-0 text-muted-foreground" />
+                <span className="sr-only">{L("Fjala kyçe", "Keyword")}</span>
+                <input
+                  value={searchTerm}
+                  onChange={(e) => { setSearchTerm(e.target.value); setPage(0); }}
+                  placeholder={t("jobs.searchPlaceholder")}
+                  className="w-full border-0 bg-transparent text-base outline-none"
+                />
+              </label>
+              <label className="flex h-12 flex-[1_1_180px] items-center gap-2.5 border-l border-border px-3">
+                <span className="sr-only">{L("Qyteti", "City")}</span>
+                <select
+                  value={location}
+                  onChange={(e) => { setLocation(e.target.value); setPage(0); }}
+                  className="w-full border-0 bg-transparent text-base outline-none"
+                >
+                  <option value="all">{t("jobs.allLocations")}</option>
+                  {ALBANIAN_CITIES.map((c) => (
+                    <option key={c.key} value={c.en}>{L(c.sq, c.en)}</option>
                   ))}
-                </SelectContent>
-              </Select>
-              <Select value={location} onValueChange={setLocation}>
-                <SelectTrigger>
-                  <SelectValue placeholder={t('jobs.allLocations')} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t('jobs.allLocations')}</SelectItem>
-                  {ALBANIAN_CITIES.map((city) => (
-                    <SelectItem key={city.key} value={city.en}>
-                      {city[language]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex gap-4">
-              <Select value={jobType} onValueChange={setJobType}>
-                <SelectTrigger className="w-[200px]">
-                  <SelectValue placeholder={t('jobs.allTypes')} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t('jobs.allTypes')}</SelectItem>
-                  <SelectItem value="full_time">{t('jobType.full_time')}</SelectItem>
-                  <SelectItem value="part_time">{t('jobType.part_time')}</SelectItem>
-                  <SelectItem value="contract">{t('jobType.contract')}</SelectItem>
-                  <SelectItem value="internship">{t('jobType.internship')}</SelectItem>
-                  <SelectItem value="freelance">{t('jobType.freelance')}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+                </select>
+              </label>
+              <button type="submit" className="h-12 rounded-[10px] bg-brand-red px-7 font-semibold text-white hover:bg-brand-dark">
+                {L("Kërko", "Search")}
+              </button>
+            </form>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Job Listings */}
-      <section className="container mx-auto px-4 py-8">
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-2xl font-bold">
-            {jobs?.length || 0} {t('jobs.found')}
-          </h2>
-        </div>
+        <div className="mx-auto flex w-full max-w-[1240px] flex-1 flex-wrap items-start gap-10 px-4 py-8 min-[640px]:px-6 lg:px-8">
+          {/* Filters sidebar */}
+          <aside aria-label={t("jobs.allCategories")} className="flex max-w-[280px] flex-1 basis-[240px] flex-col gap-7">
+            <div className="flex items-center justify-between">
+              <strong className="text-[17px]">{L("Filtrat", "Filters")}</strong>
+              {activeFilterCount > 0 && (
+                <button onClick={clearAll} className="text-sm font-semibold text-brand-red">
+                  {L("Pastro të gjitha", "Clear all")}
+                </button>
+              )}
+            </div>
 
-        {isLoading ? (
-          <div className="grid gap-4">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <Card key={i} className="animate-pulse">
-                <CardHeader className="h-32 bg-muted" />
-              </Card>
-            ))}
-          </div>
-        ) : jobs && jobs.length > 0 ? (
-          <div className="grid gap-4">
-            {jobs.map((job: any, index: number) => (
-              <Fragment key={job.id}>
-              {index === 5 && <BannerSlot placement="jobs_list" />}
-              <Card
-                className="hover:shadow-lg transition-shadow cursor-pointer"
-                onClick={() => navigate(`/jobs/${job.slug}`)}
+            <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
+              <legend className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">{L("Fusha", "Category")}</legend>
+              <select
+                value={category}
+                onChange={(e) => { setCategory(e.target.value); setPage(0); }}
+                className="h-11 rounded-lg border border-border bg-white px-2.5 text-sm"
               >
-                <CardHeader>
-                  <div className="flex items-start justify-between">
-                    <div className="flex gap-4">
-                      <div className="w-16 h-16 bg-primary/10 rounded-lg flex items-center justify-center flex-shrink-0">
-                        {job.companies?.logo_url ? (
-                          <img
-                            src={job.companies.logo_url}
-                            alt={job.companies?.name}
-                            className="w-12 h-12 object-contain"
-                          />
-                        ) : (
-                          <Building2 className="h-8 w-8 text-primary" />
-                        )}
-                      </div>
-                      <div className="flex-1">
-                        <CardTitle className="text-xl mb-2">{job.title}</CardTitle>
-                        <CardDescription className="flex flex-wrap gap-4 text-base">
-                          <span className="flex items-center gap-1">
-                            <Building2 className="h-4 w-4" />
-                            {job.companies?.name}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <MapPin className="h-4 w-4" />
-                            {job.location}
-                            {job.is_remote && ` (${t('jobs.remote')})`}
-                          </span>
-                          {job.is_salary_visible && (
-                            <span className="flex items-center gap-1">
-                              <Banknote className="h-4 w-4" />
-                              {formatSalary(job.salary_min, job.salary_max, job.salary_currency)}
-                            </span>
-                          )}
-                        </CardDescription>
-                      </div>
-                    </div>
-                    <div className="flex flex-col items-end gap-2">
-                      <Badge className={getJobTypeColor(job.job_type)}>
-                        {getJobTypeLabel(job.job_type)}
-                      </Badge>
-                      {job.is_featured && (
-                        <Badge variant="secondary">{t('jobs.featured')}</Badge>
+                <option value="all">{t("jobs.allCategories")}</option>
+                {JOB_CATEGORIES.map((c) => (
+                  <option key={c.key} value={c.en}>{c.icon} {L(c.sq, c.en)}</option>
+                ))}
+              </select>
+            </fieldset>
+
+            <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
+              <legend className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">{L("Lloji i punës", "Job type")}</legend>
+              {JOB_TYPES.map((jt) => (
+                <label key={jt.value} className="flex min-h-[32px] items-center gap-2.5 text-[15px]">
+                  <input type="checkbox" checked={jobTypes.includes(jt.value)} onChange={() => { toggleJobType(jt.value); setPage(0); }} className="h-[18px] w-[18px] accent-brand-red" />
+                  {L(jt.sq, jt.en)}
+                </label>
+              ))}
+            </fieldset>
+
+            <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
+              <legend className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">{L("Paga", "Salary")}</legend>
+              <label className="flex min-h-[32px] items-center gap-2.5 text-[15px]">
+                <input type="checkbox" checked={salaryOnly} onChange={(e) => { setSalaryOnly(e.target.checked); setPage(0); }} className="h-[18px] w-[18px] accent-brand-red" />
+                {L("Vetëm punët që shfaqin pagën", "Only jobs that show salary")}
+              </label>
+            </fieldset>
+
+            <div className="flex flex-col gap-2.5 rounded-2xl bg-brand-tint p-5">
+              <strong className="text-[15px]">{L("Merrni këto punë me email", "Get these jobs by email")}</strong>
+              <span className="text-sm leading-relaxed text-ink-soft">{L("Punë të reja çdo javë, falas.", "New jobs every week, free.")}</span>
+              <a
+                href="#job-alert"
+                className="flex h-11 items-center justify-center rounded-[10px] bg-brand-red text-center font-semibold text-white"
+              >
+                {L("Krijo njoftim pune", "Create job alert")}
+              </a>
+            </div>
+
+            <div className="relative flex flex-col gap-3.5 overflow-hidden rounded-[20px] border border-border bg-white p-5">
+              <span aria-hidden="true" className="absolute -bottom-16 -right-11 h-[130px] w-[130px] rounded-full bg-[#EAF2FE]" />
+              <div className="relative flex items-center gap-3">
+                <Facebook className="h-10 w-10 shrink-0 rounded-full bg-[#1877F2] p-2 text-white" />
+                <span>
+                  <strong className="block text-base">{L("Ndiqni jobs.al në Facebook", "Follow jobs.al on Facebook")}</strong>
+                  <span className="text-[13px] text-ink-soft"><strong className="text-ink">4,000</strong> {L("persona e ndjekin tashmë", "people already follow")}</span>
+                </span>
+              </div>
+              <a href="https://www.facebook.com/jobs.al" target="_blank" rel="noreferrer" className="relative flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#1877F2] font-semibold text-white">
+                {L("Ndiqni në Facebook", "Follow on Facebook")}
+              </a>
+            </div>
+          </aside>
+
+          {/* Results */}
+          <main className="flex min-w-0 flex-[999_1_560px] flex-col gap-3">
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-[15px] text-ink-soft">
+                <strong className="text-ink">{total}</strong> {t("jobs.found").toLowerCase()}
+              </span>
+              <label className="flex items-center gap-2 text-sm text-ink-soft">
+                {L("Rendit", "Sort")}
+                <select value={sort} onChange={(e) => setSort(e.target.value as "newest" | "salary")} className="h-[34px] rounded-lg border border-border bg-white px-2 text-ink">
+                  <option value="newest">{L("Më të rejat", "Newest")}</option>
+                  <option value="salary">{L("Paga më e lartë", "Highest salary")}</option>
+                </select>
+              </label>
+            </div>
+
+            {isLoading ? (
+              <div className="flex flex-col gap-3">
+                {[1, 2, 3].map((i) => <div key={i} className="h-[140px] animate-pulse rounded-2xl bg-muted" />)}
+              </div>
+            ) : pageJobs.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-border p-12 text-center text-lg text-muted-foreground">{t("jobs.noJobs")}</div>
+            ) : (
+              pageJobs.map((job: any, index: number) => {
+                const color = avatarColor(job.companies?.name || job.title);
+                const salary = formatSalary(job);
+                return (
+                  <Fragment key={job.id}>
+                    {index === 5 && <div className="my-1"><BannerSlot placement="jobs_list" /></div>}
+                    <button
+                      onClick={() => navigate(`/jobs/${job.slug}`)}
+                      className={cn(
+                        "reveal jx-lift flex gap-4 rounded-2xl border border-border p-6 text-left",
+                        job.is_featured ? "bg-[#FFFDF7]" : "bg-white"
                       )}
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-muted-foreground line-clamp-2 mb-4">
-                    {htmlToPlainText(job.description)}
-                  </p>
-                  <div className="flex flex-wrap gap-2 mb-4">
-                    {job.skills?.slice(0, 5).map((skill: string, idx: number) => (
-                      <Badge key={idx} variant="outline">
-                        {skill}
-                      </Badge>
-                    ))}
-                  </div>
-                  <div className="flex items-center justify-between text-sm text-muted-foreground">
-                    <span className="flex items-center gap-1">
-                      <Clock className="h-4 w-4" />
-                      {t('jobs.posted')} {new Date(job.created_at).toLocaleDateString()}
-                    </span>
-                    
-                  </div>
-                </CardContent>
-              </Card>
-              </Fragment>
-            ))}
-            {jobs.length <= 5 && <BannerSlot placement="jobs_list" />}
-          </div>
-        ) : (
-          <Card className="p-12 text-center">
-            <p className="text-xl text-muted-foreground">{t('jobs.noJobs')}</p>
-          </Card>
-        )}
-      </section>
-    </div>
+                    >
+                      <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-lg font-bold" style={{ background: color.bg, color: color.fg }}>
+                        {initials(job.companies?.name)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="mb-1 flex flex-wrap items-center gap-2.5">
+                          {job.is_featured && (
+                            <span className="rounded-md bg-[#FFF3DF] px-2 py-0.5 text-xs font-bold text-[#8A5300]">{t("jobs.featured").toUpperCase()}</span>
+                          )}
+                          <span className="text-[13px] text-muted-foreground">{job.companies?.name}</span>
+                        </div>
+                        <h2 className="m-0 text-xl tracking-[-0.4px]">{job.title}</h2>
+                        <p className="mb-0 mt-1 line-clamp-2 text-[15px] leading-relaxed text-ink-soft">{htmlToPlainText(job.description)}</p>
+                        <div className="mt-2 flex flex-wrap gap-2 text-[13px] text-ink-soft">
+                          <span className="rounded-lg bg-muted px-2.5 py-1">{job.location}{job.is_remote ? ` · ${t("jobs.remote")}` : ""}</span>
+                          <span className="rounded-lg bg-muted px-2.5 py-1">{jobTypeLabel(job.job_type)}</span>
+                          {salary && <span className="whitespace-nowrap rounded-lg bg-[#E9F6EE] px-2.5 py-1 font-semibold text-[#1F6B3E]">{salary}</span>}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end justify-between gap-3">
+                        <Bookmark className="h-[18px] w-[18px] text-ink" />
+                        <span className="whitespace-nowrap text-[13px] text-muted-foreground">{job.created_at ? timeAgo(job.created_at, L) : ""}</span>
+                      </div>
+                    </button>
+                  </Fragment>
+                );
+              })
+            )}
+            {pageJobs.length > 0 && pageJobs.length <= 5 && <BannerSlot placement="jobs_list" />}
+
+            {pageCount > 1 && (
+              <nav aria-label={L("Faqet", "Pages")} className="mt-4 flex justify-center gap-2">
+                {Array.from({ length: pageCount }).map((_, i) => (
+                  <button
+                    key={i}
+                    onClick={() => setPage(i)}
+                    aria-current={page === i ? "page" : undefined}
+                    className={cn(
+                      "flex h-11 w-11 items-center justify-center rounded-[10px] font-semibold",
+                      page === i ? "bg-ink text-white" : "border border-border text-ink"
+                    )}
+                  >
+                    {i + 1}
+                  </button>
+                ))}
+                {page < pageCount - 1 && (
+                  <button onClick={() => setPage(page + 1)} className="flex h-11 items-center rounded-[10px] border border-border px-4 text-ink">
+                    {L("Tjetra →", "Next →")}
+                  </button>
+                )}
+              </nav>
+            )}
+          </main>
+        </div>
+        <Footer />
+      </div>
     </>
   );
 };

@@ -1,51 +1,36 @@
 import { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useNavigate } from "@/lib/router";
+import { Link } from "@/lib/router";
 import { supabase } from "@/integrations/supabase/client";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Search, Eye, ChevronDown, Loader2 } from "lucide-react";
+import { Search, Eye, Loader2 } from "lucide-react";
 import { Helmet } from "react-helmet";
 import Navigation from "@/components/Navigation";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import Footer from "@/components/Footer";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { cn } from "@/lib/utils";
 
-const POSTS_PER_PAGE = 9;
+const POSTS_PER_PAGE = 13; // 1 lead + 12 in the grid
 
 const formatCategory = (cat: string) =>
   (cat || "").replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
-const formatDate = (dateString: string | null) =>
-  dateString
-    ? new Date(dateString).toLocaleDateString("en-US", {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      })
-    : "";
+const PLACEHOLDERS = ["#FCEDEE", "#EAF1FB", "#FFF3DF", "#E9F6EE", "#F3ECFA", "#E6F4F7"];
 
-const BlogCardMedia = ({ post, className }: { post: any; className?: string }) => (
-  <div className={`overflow-hidden rounded-2xl bg-muted ${className || "relative h-full w-full"}`}>
+const Media = ({ post, index, className }: { post: any; index: number; className?: string }) => (
+  <span aria-hidden="true" className={cn("relative block overflow-hidden rounded-2xl", className)} style={{ background: PLACEHOLDERS[index % PLACEHOLDERS.length] }}>
     {post.featured_image ? (
-      <img
-        src={post.featured_image}
-        alt={post.title}
-        loading="lazy"
-        className="absolute inset-0 h-full w-full object-cover"
-      />
+      <img src={post.featured_image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
     ) : (
-      <div className="absolute inset-0 bg-gradient-to-br from-primary via-primary/80 to-primary/50" />
+      <>
+        <span className="absolute -right-6 -top-6 h-24 w-24 rotate-45 rounded-xl bg-white/50" />
+        <span className="absolute bottom-4 left-4 h-10 w-10 rotate-45 rounded-md bg-brand-red/20" />
+      </>
     )}
-  </div>
+  </span>
 );
 
 const Blog = () => {
-  const navigate = useNavigate();
+  const { language, L } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const [posts, setPosts] = useState<any[]>([]);
   const [popularPosts, setPopularPosts] = useState<any[]>([]);
@@ -55,92 +40,75 @@ const Blog = () => {
   const [hasMore, setHasMore] = useState(false);
   const [searchQuery, setSearchQuery] = useState(searchParams.get("search") || "");
   const [selectedCategory, setSelectedCategory] = useState(searchParams.get("category") || "all");
+  // Article language: posts store "en" or "al"; "all" shows both.
+  const [postLang, setPostLang] = useState(searchParams.get("lang") || "all");
+
+  const formatDate = (d: string | null) =>
+    d ? new Date(d).toLocaleDateString(language === "sq" ? "sq-AL" : "en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
 
   const buildQuery = useCallback(
-    (from: number) => {
+    (from: number, count: number) => {
       let query = supabase
         .from("posts_public")
         .select("*, profiles!posts_author_id_fkey(full_name)")
         .eq("is_published", true)
         .order("published_at", { ascending: false })
-        .range(from, from + POSTS_PER_PAGE - 1);
-
-      if (searchQuery) {
-        query = query.or(`title.ilike.%${searchQuery}%,content.ilike.%${searchQuery}%`);
-      }
-      if (selectedCategory !== "all") {
-        query = query.eq("category", selectedCategory);
-      }
+        .range(from, from + count - 1);
+      if (searchQuery) query = query.or(`title.ilike.%${searchQuery}%,content.ilike.%${searchQuery}%`);
+      if (selectedCategory !== "all") query = query.eq("category", selectedCategory);
+      if (postLang !== "all") query = query.eq("language", postLang);
       return query;
     },
-    [searchQuery, selectedCategory]
+    [searchQuery, selectedCategory, postLang]
   );
 
   useEffect(() => {
     let cancelled = false;
-    const run = async () => {
+    (async () => {
       setLoading(true);
-      const { data, error } = await buildQuery(0);
+      const { data, error } = await buildQuery(0, POSTS_PER_PAGE);
       if (cancelled) return;
       if (error) console.error("Error fetching posts:", error);
       setPosts(data || []);
       setHasMore((data?.length || 0) === POSTS_PER_PAGE);
       setLoading(false);
-    };
-    run();
-    return () => {
-      cancelled = true;
-    };
+    })();
+    return () => { cancelled = true; };
   }, [buildQuery]);
 
   useEffect(() => {
-    const fetchSidebar = async () => {
+    (async () => {
       const [popular, cats] = await Promise.all([
-        supabase
-          .from("posts_public")
-          .select("id, title, slug, views_count, featured_image")
-          .eq("is_published", true)
-          .order("views_count", { ascending: false })
-          .limit(5),
+        supabase.from("posts_public").select("id, title, slug, views_count, featured_image").eq("is_published", true).order("views_count", { ascending: false }).limit(4),
         supabase.from("posts_public").select("category").eq("is_published", true),
       ]);
       if (popular.data) setPopularPosts(popular.data);
-      if (cats.data) setCategories([...new Set(cats.data.map((p: any) => p.category))].filter(Boolean));
-    };
-    fetchSidebar();
+      if (cats.data) setCategories([...new Set(cats.data.map((p: any) => p.category))].filter(Boolean) as string[]);
+    })();
   }, []);
 
   const loadMore = async () => {
     setLoadingMore(true);
-    const { data, error } = await buildQuery(posts.length);
+    const { data, error } = await buildQuery(posts.length, 12);
     if (error) console.error("Error loading more posts:", error);
     if (data) {
       setPosts((prev) => [...prev, ...data]);
-      setHasMore(data.length === POSTS_PER_PAGE);
+      setHasMore(data.length === 12);
     }
     setLoadingMore(false);
   };
 
   const updateParams = (params: Record<string, string>) => {
-    const newParams = new URLSearchParams(searchParams);
-    Object.entries(params).forEach(([key, value]) => {
-      if (value && value !== "all") newParams.set(key, value);
-      else newParams.delete(key);
-    });
-    setSearchParams(newParams);
+    const next = new URLSearchParams(searchParams);
+    Object.entries(params).forEach(([k, v]) => (v && v !== "all" ? next.set(k, v) : next.delete(k)));
+    setSearchParams(next);
   };
 
-  const handleSearch = (value: string) => {
-    setSearchQuery(value);
-    updateParams({ search: value });
-  };
+  const handleSearch = (v: string) => { setSearchQuery(v); updateParams({ search: v }); };
+  const handleCategory = (v: string) => { setSelectedCategory(v); updateParams({ category: v }); };
+  const handleLang = (v: string) => { const n = postLang === v ? "all" : v; setPostLang(n); updateParams({ lang: n }); };
 
-  const handleCategoryChange = (value: string) => {
-    setSelectedCategory(value);
-    updateParams({ category: value });
-  };
-
-  const [featured, ...rest] = posts;
+  const [lead, ...rest] = posts;
 
   return (
     <>
@@ -155,195 +123,126 @@ const Blog = () => {
         <link rel="canonical" href="https://jobs.al/blog" />
       </Helmet>
 
-      <Navigation />
-      <div className="min-h-screen bg-background">
-        <div className="container mx-auto px-4 py-10">
-          {/* Header */}
-          <header className="mb-8">
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">Albania Jobs Blog</h1>
-            <p className="mt-2 text-sm md:text-base text-muted-foreground">
-              Career insights, job market trends, and expert advice
-            </p>
-          </header>
+      <div className="flex min-h-screen flex-col bg-background">
+        <Navigation />
 
-          {/* Search + Category filter */}
-          <div className="mb-10 flex flex-col gap-3 sm:flex-row">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search articles..."
-                value={searchQuery}
-                onChange={(e) => handleSearch(e.target.value)}
-                className="pl-10"
-              />
-            </div>
-            <Select value={selectedCategory} onValueChange={handleCategoryChange}>
-              <SelectTrigger className="w-full sm:w-52">
-                <SelectValue placeholder="Category" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
-                {categories.map((cat) => (
-                  <SelectItem key={cat} value={cat}>
-                    {formatCategory(cat)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_230px]">
-            {/* Posts */}
-            <div>
-              {loading ? (
-                <div className="space-y-4">
-                  <div className="aspect-[21/9] w-full animate-pulse rounded-2xl bg-muted" />
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {[...Array(6)].map((_, i) => (
-                      <div key={i} className="space-y-2">
-                        <div className="aspect-[3/2] animate-pulse rounded-2xl bg-muted" />
-                        <div className="h-3 w-1/2 animate-pulse rounded bg-muted" />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : posts.length === 0 ? (
-                <div className="py-12 text-center">
-                  <p className="text-muted-foreground">No articles found. Try adjusting your filters.</p>
-                </div>
-              ) : (
-                <>
-                  {/* Featured post */}
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/blog/${featured.slug}`)}
-                    className="group block w-full text-left"
-                  >
-                    <div className="relative aspect-[21/9] w-full overflow-hidden rounded-2xl">
-                      <BlogCardMedia post={featured} className="absolute inset-0" />
-                      <div
-                        className="absolute bottom-0 left-0 right-0 px-4 pb-3.5 pt-4"
-                        style={{ background: "linear-gradient(to top, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0) 100%)" }}
-                      >
-                        <h2 className="line-clamp-2 text-left text-2xl font-bold leading-tight text-white group-hover:font-bold md:text-3xl lg:text-4xl">
-                          {featured.title}
-                        </h2>
-                      </div>
-                    </div>
-                  </button>
-
-                  {/* Card grid */}
-                  {rest.length > 0 && (
-                    <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                      {rest.map((post) => (
-                        <article key={post.id}>
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/blog/${post.slug}`)}
-                            className="group block w-full text-left"
-                          >
-                            <div className="relative aspect-[3/2] w-full overflow-hidden rounded-2xl">
-                              <BlogCardMedia post={post} className="absolute inset-0" />
-                              <div
-                                className="absolute bottom-0 left-0 right-0 px-4 pb-3.5 pt-4"
-                                style={{ background: "linear-gradient(to top, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0) 100%)" }}
-                              >
-                                <h3 className="line-clamp-2 overflow-hidden text-ellipsis text-[15px] font-medium leading-[1.3] text-white group-hover:font-bold">
-                                  {post.title}
-                                </h3>
-                              </div>
-                            </div>
-                            <p className="mt-2 text-[11px] text-muted-foreground">
-                              {formatCategory(post.category)} · {formatDate(post.published_at)}
-                            </p>
-                          </button>
-                        </article>
-                      ))}
-                    </div>
-                  )}
-
-                  {hasMore && (
-                    <div className="mt-10 flex justify-center">
-                      <Button variant="outline" onClick={loadMore} disabled={loadingMore} className="rounded-lg">
-                        {loadingMore ? (
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        ) : (
-                          <ChevronDown className="mr-2 h-4 w-4" />
-                        )}
-                        Load more articles
-                      </Button>
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-
-            {/* Sidebar */}
-            <aside className="space-y-8">
-              <div>
-                <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-foreground">
-                  Popular Articles
-                </h2>
-                <ol className="space-y-3">
-                  {popularPosts.map((post, index) => (
-                    <li key={post.id}>
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/blog/${post.slug}`)}
-                        className="group flex w-full items-start gap-2 text-left"
-                      >
-                        <span className="w-3 shrink-0 pt-0.5 text-xs font-semibold text-primary/50">
-                          {index + 1}
-                        </span>
-                        {post.featured_image ? (
-                          <img
-                            src={post.featured_image}
-                            alt={post.title}
-                            loading="lazy"
-                            className="h-10 w-10 shrink-0 rounded-md object-cover"
-                          />
-                        ) : (
-                          <div className="h-10 w-10 shrink-0 rounded-md bg-gradient-to-br from-primary to-primary/50" />
-                        )}
-                        <span className="min-w-0 flex-1">
-                          <span className="block line-clamp-2 text-xs font-medium text-foreground group-hover:text-primary">
-                            {post.title}
-                          </span>
-                          <span className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
-                            <Eye className="h-3 w-3" />
-                            {post.views_count} views
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ol>
+        <section className="border-b border-border">
+          <div className="mx-auto flex max-w-[1240px] flex-col gap-7 px-4 pb-6 pt-14 min-[640px]:px-6 lg:px-8">
+            <div className="flex flex-wrap items-end justify-between gap-6">
+              <div className="flex max-w-[720px] flex-col gap-3">
+                <h1 className="m-0 font-display text-4xl leading-[1.04] tracking-[-1.6px] sm:text-[56px]">{L("Këshilla karriere për Shqipërinë", "Career advice for Albania")}</h1>
+                <p className="m-0 text-lg text-ink-soft">{L("Paga, tendenca punësimi dhe udhëzues praktikë për punëkërkuesit dhe punëdhënësit.", "Salaries, hiring trends and practical guides for job seekers and employers.")}</p>
               </div>
-
-              <div>
-                <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-foreground">
-                  Categories
-                </h2>
-                <div className="flex flex-wrap gap-2">
-                  {categories.map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => handleCategoryChange(selectedCategory === cat ? "all" : cat)}
-                      className={`rounded-full border px-3 py-1 text-[11px] transition-colors ${
-                        selectedCategory === cat
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border text-muted-foreground hover:border-primary hover:text-primary"
-                      }`}
-                    >
-                      {formatCategory(cat)}
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="flex h-11 w-full items-center gap-2 rounded-[10px] border border-border px-3 sm:w-64">
+                  <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <span className="sr-only">{L("Kërko artikuj", "Search articles")}</span>
+                  <input value={searchQuery} onChange={(e) => handleSearch(e.target.value)} placeholder={L("Kërko artikuj...", "Search articles...")} className="w-full border-0 bg-transparent text-[15px] outline-none" />
+                </label>
+                <div role="group" aria-label={L("Gjuha e artikujve", "Article language")} className="inline-flex rounded-[10px] border border-border p-0.5">
+                  {[{ v: "en", label: "English" }, { v: "al", label: "Shqip" }].map((o) => (
+                    <button key={o.v} type="button" aria-pressed={postLang === o.v} onClick={() => handleLang(o.v)} className={cn("h-9 rounded-lg px-3.5 text-sm font-semibold", postLang === o.v ? "bg-ink text-white" : "text-ink-soft")}>
+                      {o.label}
                     </button>
                   ))}
                 </div>
               </div>
-            </aside>
+            </div>
+            <nav aria-label={L("Kategoritë", "Categories")} className="flex gap-6 overflow-x-auto [scrollbar-width:none]">
+              {["all", ...categories].map((cat) => {
+                const active = selectedCategory === cat;
+                return (
+                  <button key={cat} type="button" aria-current={active ? "true" : undefined} onClick={() => handleCategory(cat)} className={cn("whitespace-nowrap border-b-2 pb-3 text-[15px] font-semibold", active ? "border-brand-red text-ink" : "border-transparent text-ink-soft hover:text-ink")}>
+                    {cat === "all" ? L("Të gjitha", "All") : formatCategory(cat)}
+                  </button>
+                );
+              })}
+            </nav>
           </div>
+        </section>
+
+        <div className="mx-auto w-full max-w-[1240px] px-4 py-10 min-[640px]:px-6 lg:px-8">
+          {loading ? (
+            <div className="space-y-6">
+              <div className="h-[320px] animate-pulse rounded-3xl bg-muted" />
+              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {[...Array(6)].map((_, i) => <div key={i} className="aspect-[3/2] animate-pulse rounded-2xl bg-muted" />)}
+              </div>
+            </div>
+          ) : posts.length === 0 ? (
+            <div className="rounded-3xl border border-dashed border-border py-16 text-center text-ink-soft">{L("Nuk u gjetën artikuj. Provoni filtra të tjerë.", "No articles found. Try adjusting your filters.")}</div>
+          ) : (
+            <>
+              <Link to={`/blog/${lead.slug}`} className="reveal group flex flex-wrap items-stretch gap-8 rounded-3xl border border-border bg-paper p-4 text-ink sm:p-5">
+                <Media post={lead} index={0} className="min-h-[240px] flex-[1_1_420px]" />
+                <span className="flex flex-[1_1_360px] flex-col justify-center gap-3 p-2 sm:p-4">
+                  <span className="text-sm text-muted-foreground">
+                    <span className="mr-1 rounded-md bg-brand-red px-2 py-0.5 text-xs font-bold text-white">{L("Më i riu", "Latest")}</span>
+                    {formatCategory(lead.category)} · {formatDate(lead.published_at)}
+                  </span>
+                  <strong className="font-display text-3xl leading-tight tracking-[-0.8px] group-hover:text-brand-red">{lead.title}</strong>
+                  {lead.excerpt && <span className="line-clamp-3 text-[17px] leading-relaxed text-ink-soft">{lead.excerpt}</span>}
+                  <span className="font-semibold text-brand-red">{L("Lexo artikullin →", "Read the article →")}</span>
+                </span>
+              </Link>
+
+              {rest.length > 0 && (
+                <div className="mt-10 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+                  {rest.map((post, i) => (
+                    <Link key={post.id} to={`/blog/${post.slug}`} className="reveal group flex flex-col gap-3 text-ink">
+                      <Media post={post} index={i + 1} className="aspect-[3/2] w-full" />
+                      <span className="text-sm text-muted-foreground">{formatCategory(post.category)} · {formatDate(post.published_at)}</span>
+                      <strong className="text-lg leading-snug group-hover:text-brand-red">{post.title}</strong>
+                    </Link>
+                  ))}
+                </div>
+              )}
+
+              {hasMore && (
+                <div className="mt-12 flex justify-center">
+                  <button type="button" onClick={loadMore} disabled={loadingMore} className="flex h-[52px] items-center gap-2 rounded-xl border border-ink px-7 font-semibold text-ink disabled:opacity-60">
+                    {loadingMore && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {L("Më shumë artikuj", "Load more articles")}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+
+          {popularPosts.length > 0 && (
+            <section className="reveal mt-16 border-t border-border pt-10">
+              <h2 className="m-0 mb-5 font-display text-2xl tracking-[-0.5px]">{L("Më të lexuarat", "Most read")}</h2>
+              <ol className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-4">
+                {popularPosts.map((post, i) => (
+                  <li key={post.id}>
+                    <Link to={`/blog/${post.slug}`} className="group flex gap-3 text-ink">
+                      <span className="font-display text-3xl font-bold leading-none text-brand-red/40">{i + 1}</span>
+                      <span className="flex min-w-0 flex-col gap-1">
+                        <span className="line-clamp-2 font-semibold leading-snug group-hover:text-brand-red">{post.title}</span>
+                        <span className="flex items-center gap-1 text-xs text-muted-foreground"><Eye className="h-3 w-3" />{post.views_count} {L("lexime", "views")}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
         </div>
+
+        <section className="mx-auto w-full max-w-[1240px] px-4 pb-16 min-[640px]:px-6 lg:px-8">
+          <div className="reveal flex flex-wrap items-center justify-between gap-8 rounded-[28px] bg-ink p-8 text-white sm:px-14 sm:py-12">
+            <div className="flex max-w-[620px] flex-col gap-2">
+              <h2 className="m-0 font-display text-3xl tracking-[-1px]">{L("Lexuat mjaft? Gjeni punën.", "Read enough? Find the job.")}</h2>
+              <p className="m-0 text-[17px] text-[#C9CBD0]">{L("Kërkoni punë të hapura, ose krijoni fillimisht CV-në në pesë minuta.", "Search open jobs, or build your CV first in five minutes.")}</p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Link to="/jobs" className="flex h-14 items-center rounded-xl bg-brand-red px-7 font-semibold text-white hover:bg-brand-dark">{L("Shfleto punët", "Browse jobs")}</Link>
+              <Link to="/resume-builder" className="flex h-14 items-center rounded-xl border border-[#3A3D45] px-7 font-semibold text-white">{L("Krijo CV-në", "Build my CV")}</Link>
+            </div>
+          </div>
+        </section>
+
+        <Footer />
       </div>
     </>
   );

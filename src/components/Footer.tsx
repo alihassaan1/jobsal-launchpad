@@ -39,7 +39,7 @@ export default function Footer() {
 
   return (
     <footer className="border-t border-border bg-paper">
-      <div className="reveal mx-auto max-w-[1240px] px-4 pb-16 pt-12 min-[640px]:px-6 lg:px-8">
+      <div id="job-alert" className="reveal mx-auto max-w-[1240px] px-4 pb-16 pt-12 min-[640px]:px-6 lg:px-8 scroll-mt-20">
         <div className="flex flex-wrap items-stretch gap-5">
           <JobAlertCard className="min-w-0 flex-[999_1_560px]" />
           <div className="flex flex-[1_1_300px]"><FacebookCard /></div>

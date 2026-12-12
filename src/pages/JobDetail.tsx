@@ -7,42 +7,61 @@ import { Link, useNavigate } from "@/lib/router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-import { Briefcase, MapPin, Banknote, Building2, Calendar, Users, Share2, ArrowLeft, Bookmark } from "lucide-react";
+import { Bookmark, Share2, Building2, Facebook, Eye, Users as UsersIcon, Clock } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useEffect, useState } from "react";
 import ApplyToJobDialog from "@/components/ApplyToJobDialog";
 import { Helmet } from "react-helmet";
 import Navigation from "@/components/Navigation";
+import Footer from "@/components/Footer";
 import { toast } from "sonner";
+
+const AVATAR_PALETTE = [
+  { bg: "#EAF1FB", fg: "#1D4F91" },
+  { bg: "#FCEDEE", fg: "#A8141F" },
+  { bg: "#FFF3DF", fg: "#8A5300" },
+  { bg: "#E9F6EE", fg: "#1F6B3E" },
+  { bg: "#EEF0F3", fg: "#4A4F59" },
+];
+function avatarColor(seed: string) {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return AVATAR_PALETTE[h % AVATAR_PALETTE.length];
+}
+function initials(name?: string) {
+  if (!name) return "J";
+  return name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+}
+
+function Fact({ label, value }: { label: string; value?: React.ReactNode }) {
+  if (!value) return null;
+  return (
+    <div className="flex justify-between gap-3 border-t border-border py-3 text-[15px] first:border-t-0">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="text-right">{value}</span>
+    </div>
+  );
+}
 
 const JobDetail = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
   const { user, userRole } = useAuth();
+  const { L } = useLanguage();
   const queryClient = useQueryClient();
   const [isApplyDialogOpen, setIsApplyDialogOpen] = useState(false);
+  const [alertEmail, setAlertEmail] = useState("");
+  const [alertStatus, setAlertStatus] = useState<"idle" | "sending" | "sent">("idle");
 
   const { data: job, isLoading } = useQuery({
     queryKey: ["job", slug],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("jobs_public")
-        .select(`
-          *,
-          companies:companies_public(
-            name,
-            logo_url,
-            description,
-            website,
-            location
-          )
-        `)
+        .select(`*, companies:companies_public(name, slug, logo_url, description, website, location)`)
         .eq("slug", slug)
         .single();
-
       if (error) throw error;
       return data;
     },
@@ -53,59 +72,37 @@ const JobDetail = () => {
   }, [job?.id]);
 
   const { data: relatedJobs } = useQuery({
-    queryKey: ["relatedJobs", job?.category],
+    queryKey: ["relatedJobs", job?.category, job?.location],
     enabled: !!job?.category,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("jobs_public")
-        .select(`
-          *,
-          companies:companies_public(name, logo_url)
-        `)
+        .select(`*, companies:companies_public(name, logo_url)`)
         .eq("category", job!.category)
         .eq("is_active", true)
         .neq("id", job!.id)
         .limit(3);
-
       if (error) throw error;
       return data;
     },
   });
 
-  // Owner/admin-only stats (views/applications) — base table requires ownership via RLS
   const canSeeStats = !!user && (userRole === "admin" || job?.posted_by === user.id);
   const { data: jobStats } = useQuery({
     queryKey: ["jobStats", job?.id, user?.id],
     enabled: !!job?.id && canSeeStats,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("jobs")
-        .select("views_count, applications_count")
-        .eq("id", job!.id)
-        .single();
+      const { data, error } = await supabase.from("jobs").select("views_count, applications_count").eq("id", job!.id).single();
       if (error) throw error;
       return data;
     },
   });
 
-  const formatSalary = (min: number | null, max: number | null, currency: string) => {
-    if (!min && !max) return "Negotiable";
-    if (min && max) return `${currency}${min.toLocaleString()} - ${currency}${max.toLocaleString()}`;
-    if (min) return `From ${currency}${min.toLocaleString()}`;
-    return `Up to ${currency}${max?.toLocaleString()}`;
-  };
-
-  // Check if user has already applied
   const { data: hasApplied } = useQuery({
     queryKey: ["hasApplied", job?.id, user?.id],
     enabled: !!job?.id && !!user?.id && userRole === "job_seeker",
     queryFn: async () => {
-      const { data } = await supabase
-        .from("applications")
-        .select("id")
-        .eq("job_id", job!.id)
-        .eq("applicant_id", user!.id)
-        .maybeSingle();
+      const { data } = await supabase.from("applications").select("id").eq("job_id", job!.id).eq("applicant_id", user!.id).maybeSingle();
       return !!data;
     },
   });
@@ -114,21 +111,13 @@ const JobDetail = () => {
     queryKey: ["isSaved", job?.id, user?.id],
     enabled: !!job?.id && !!user?.id,
     queryFn: async () => {
-      const { data } = await supabase
-        .from("saved_jobs")
-        .select("id")
-        .eq("job_id", job!.id)
-        .eq("user_id", user!.id)
-        .maybeSingle();
+      const { data } = await supabase.from("saved_jobs").select("id").eq("job_id", job!.id).eq("user_id", user!.id).maybeSingle();
       return !!data;
     },
   });
 
   const handleToggleSave = async () => {
-    if (!user) {
-      navigate("/auth");
-      return;
-    }
+    if (!user) return navigate("/auth");
     if (!job?.id) return;
     if (isSaved) {
       const { error } = await supabase.from("saved_jobs").delete().eq("user_id", user.id).eq("job_id", job.id);
@@ -143,34 +132,47 @@ const JobDetail = () => {
   };
 
   const handleApply = () => {
-    if (!user) {
-      navigate("/auth");
-      return;
-    }
-    if (userRole !== "job_seeker") {
-      toast.error("Only job seekers can apply to jobs");
-      return;
-    }
+    if (!user) return navigate("/auth");
+    if (userRole !== "job_seeker") return toast.error("Only job seekers can apply to jobs");
     setIsApplyDialogOpen(true);
   };
 
   const handleShare = () => {
     if (navigator.share) {
-      navigator.share({
-        title: job?.title,
-        text: `Check out this job: ${job?.title} at ${job?.companies?.name}`,
-        url: window.location.href,
-      });
+      navigator.share({ title: job?.title, text: `Check out this job: ${job?.title} at ${job?.companies?.name}`, url: window.location.href });
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(window.location.href);
+      toast.success(L("Lidhja u kopjua", "Link copied"));
     }
   };
+
+  const handleJobAlertSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!alertEmail) return;
+    setAlertStatus("sending");
+    const { error } = await supabase.functions.invoke("subscribe", {
+      body: { email: alertEmail, field: job?.category || undefined, city: job?.location || undefined, language: L("sq", "en"), source: "job_page" },
+    });
+    if (error) {
+      toast.error(L("Diçka shkoi keq", "Something went wrong"));
+      setAlertStatus("idle");
+    } else {
+      setAlertStatus("sent");
+    }
+  };
+
+  const salaryLabel = job && job.is_salary_visible && job.salary_min
+    ? `${job.salary_currency === "EUR" ? "€" : (job.salary_currency || "€") + " "}${job.salary_min.toLocaleString()}${job.salary_max && job.salary_max !== job.salary_min ? `–${job.salary_max.toLocaleString()}` : ""}`
+    : null;
 
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background">
-        <div className="container mx-auto px-4 py-8">
+        <Navigation />
+        <div className="mx-auto max-w-[1240px] px-4 py-10">
           <div className="animate-pulse space-y-4">
-            <div className="h-32 bg-muted rounded-lg" />
-            <div className="h-64 bg-muted rounded-lg" />
+            <div className="h-32 rounded-2xl bg-muted" />
+            <div className="h-64 rounded-2xl bg-muted" />
           </div>
         </div>
       </div>
@@ -179,23 +181,23 @@ const JobDetail = () => {
 
   if (!job) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <Card className="p-12 text-center">
-          <p className="text-xl">Job not found</p>
-          <Link to="/jobs">
-            <Button className="mt-4">Browse Jobs</Button>
-          </Link>
-        </Card>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background text-center">
+        <Navigation />
+        <p className="text-xl">{L("Puna nuk u gjet", "Job not found")}</p>
+        <Button asChild><Link to="/jobs">{L("Shfleto punët", "Browse jobs")}</Link></Button>
       </div>
     );
   }
+
+  const color = avatarColor(job.companies?.name || job.title);
+  const jobTypeLabel = job.job_type?.replace(/_/g, " ");
 
   return (
     <>
       <Helmet>
         <title>{job.seo_title || `${job.title} at ${job.companies?.name} | Jobs.al`}</title>
         <meta name="description" content={job.seo_description || `Apply for ${job.title} position at ${job.companies?.name} in ${job.location}. ${htmlToPlainText(job.description).substring(0, 150)}...`} />
-        <meta name="keywords" content={`${job.title}, ${job.category}, ${job.location}, ${job.companies?.name}, ${job.skills?.slice(0, 5).join(', ')}`} />
+        <meta name="keywords" content={`${job.title}, ${job.category}, ${job.location}, ${job.companies?.name}, ${job.skills?.slice(0, 5).join(", ")}`} />
         <link rel="canonical" href={`https://jobs.al/jobs/${job.slug}`} />
         <meta property="og:title" content={`${job.title} at ${job.companies?.name}`} />
         <meta property="og:description" content={htmlToPlainText(job.description).substring(0, 200)} />
@@ -204,295 +206,260 @@ const JobDetail = () => {
           {JSON.stringify({
             "@context": "https://schema.org",
             "@type": "JobPosting",
-            "title": job.title,
-            "description": job.description,
-            "datePosted": job.created_at,
-            "employmentType": job.job_type.toUpperCase(),
-            "hiringOrganization": {
-              "@type": "Organization",
-              "name": job.companies?.name,
-              "logo": job.companies?.logo_url
-            },
-            "jobLocation": {
-              "@type": "Place",
-              "address": {
-                "@type": "PostalAddress",
-                "addressLocality": job.location,
-                "addressCountry": "AL"
-              }
-            },
-            "baseSalary": job.salary_min && job.salary_max ? {
-              "@type": "MonetaryAmount",
-              "currency": job.salary_currency,
-              "value": {
-                "@type": "QuantitativeValue",
-                "minValue": job.salary_min,
-                "maxValue": job.salary_max,
-                "unitText": "YEAR"
-              }
-            } : undefined
+            title: job.title,
+            description: job.description,
+            datePosted: job.created_at,
+            employmentType: job.job_type?.toUpperCase(),
+            hiringOrganization: { "@type": "Organization", name: job.companies?.name, logo: job.companies?.logo_url },
+            jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: job.location, addressCountry: "AL" } },
+            baseSalary: job.salary_min && job.salary_max
+              ? { "@type": "MonetaryAmount", currency: job.salary_currency, value: { "@type": "QuantitativeValue", minValue: job.salary_min, maxValue: job.salary_max, unitText: "YEAR" } }
+              : undefined,
           })}
         </script>
       </Helmet>
-      <div className="min-h-screen bg-background">
-      <Navigation />
 
-      <div className="container mx-auto px-4 py-8">
-        <div className="grid lg:grid-cols-3 gap-8">
-          {/* Main Content */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Job Header */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-start gap-4">
-                  <div className="w-20 h-20 bg-primary/10 rounded-lg flex items-center justify-center flex-shrink-0">
-                    {job.companies?.logo_url ? (
-                      <img
-                        src={job.companies.logo_url}
-                        alt={job.companies?.name}
-                        className="w-16 h-16 object-contain"
-                      />
-                    ) : (
-                      <Building2 className="h-10 w-10 text-primary" />
-                    )}
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-start justify-between mb-2">
-                      <h1 className="text-3xl font-semibold leading-none tracking-tight">{job.title}</h1>
-                      <Button variant="ghost" size="icon" onClick={handleShare}>
-                        <Share2 className="h-5 w-5" />
-                      </Button>
-                    </div>
-                    <div className="flex flex-wrap gap-4 text-muted-foreground mb-4">
-                      <span className="flex items-center gap-1">
-                        <Building2 className="h-4 w-4" />
-                        {job.companies?.name}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <MapPin className="h-4 w-4" />
-                        {job.location}
-                        {job.is_remote && " (Remote)"}
-                      </span>
-                      {job.is_salary_visible && (
-                        <span className="flex items-center gap-1">
-                          <Banknote className="h-4 w-4" />
-                          {formatSalary(job.salary_min, job.salary_max, job.salary_currency)}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <Badge>{job.job_type.replace("_", " ")}</Badge>
-                      <Badge variant="outline">{job.experience_level}</Badge>
-                      <Badge variant="outline">{job.category}</Badge>
-                      {job.is_featured && <Badge variant="secondary">Featured</Badge>}
-                    </div>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="flex gap-4 mb-6">
-                  <Button
-                    onClick={handleApply}
-                    size="lg"
-                    className="flex-1"
-                    disabled={hasApplied || !job.is_active}
-                  >
-                    {hasApplied ? "Already Applied" : job.is_active ? "Apply Now" : "Position Closed"}
-                  </Button>
-                  <Button variant="outline" size="lg" onClick={handleToggleSave}>
-                    <Bookmark className={`h-4 w-4 mr-2 ${isSaved ? "fill-current" : ""}`} />
-                    {isSaved ? "Saved" : "Save Job"}
-                  </Button>
-                </div>
-                {canSeeStats && (
-                  <div className="flex justify-around text-center py-4 border rounded-lg">
-                    <div>
-                      <div className="text-2xl font-bold text-primary">{jobStats?.views_count ?? 0}</div>
-                      <div className="text-sm text-muted-foreground">Views</div>
-                    </div>
-                    <Separator orientation="vertical" />
-                    <div>
-                      <div className="text-2xl font-bold text-primary">{jobStats?.applications_count ?? 0}</div>
-                      <div className="text-sm text-muted-foreground">Applications</div>
-                    </div>
-                    <Separator orientation="vertical" />
-                    <div>
-                      <div className="text-2xl font-bold text-primary">
-                        {job.application_deadline
-                          ? Math.ceil((new Date(job.application_deadline).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
-                          : "∞"}
-                      </div>
-                      <div className="text-sm text-muted-foreground">Days Left</div>
-                    </div>
-                  </div>
+      <div className="flex min-h-screen flex-col bg-background pb-20 sm:pb-0">
+        <Navigation />
+
+        <section className="border-b border-border bg-paper">
+          <div className="mx-auto flex max-w-[1240px] flex-col gap-6 px-4 py-9 min-[640px]:px-6 lg:px-8">
+            <nav aria-label="Breadcrumb" className="flex gap-2 text-sm text-muted-foreground">
+              <Link to="/jobs" className="text-ink-soft hover:text-brand-red">{L("Punë", "Jobs")}</Link>
+              <span aria-hidden="true">/</span>
+              <span className="truncate">{job.title}</span>
+            </nav>
+            <div className="flex flex-wrap items-start gap-6">
+              <span aria-hidden="true" className="flex h-20 w-20 shrink-0 items-center justify-center rounded-[20px] border text-2xl font-bold" style={{ background: color.bg, color: color.fg, borderColor: "#D6E3F5" }}>
+                {initials(job.companies?.name)}
+              </span>
+              <div className="flex min-w-0 flex-1 basis-[420px] flex-col gap-2.5">
+                {job.companies?.slug ? (
+                  <Link to={`/companies/${job.companies.slug}`} className="text-base font-semibold text-ink-soft hover:text-brand-red">{job.companies.name}</Link>
+                ) : (
+                  <span className="text-base font-semibold text-ink-soft">{job.companies?.name}</span>
                 )}
-              </CardContent>
-            </Card>
-
-            {/* Description */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Job Description</CardTitle>
-              </CardHeader>
-              <CardContent className="prose prose-sm max-w-none">
-                <div dangerouslySetInnerHTML={{ __html: sanitizeBasicHtml(job.description) }} />
-              </CardContent>
-            </Card>
-
-            {/* Requirements */}
-            {job.requirements && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Requirements</CardTitle>
-                </CardHeader>
-                <CardContent className="prose prose-sm max-w-none">
-                  <div dangerouslySetInnerHTML={{ __html: sanitizeBasicHtml(job.requirements) }} />
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Responsibilities */}
-            {job.responsibilities && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Responsibilities</CardTitle>
-                </CardHeader>
-                <CardContent className="prose prose-sm max-w-none">
-                  <div dangerouslySetInnerHTML={{ __html: sanitizeBasicHtml(job.responsibilities) }} />
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Skills */}
-            {job.skills && job.skills.length > 0 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Required Skills</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex flex-wrap gap-2">
-                    {job.skills.map((skill: string, idx: number) => (
-                      <Badge key={idx} variant="secondary">
-                        {skill}
-                      </Badge>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Benefits */}
-            {job.benefits && job.benefits.length > 0 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Benefits</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ul className="list-disc list-inside space-y-1">
-                    {job.benefits.map((benefit: string, idx: number) => (
-                      <li key={idx}>{benefit}</li>
-                    ))}
-                  </ul>
-                </CardContent>
-              </Card>
-            )}
+                <h1 className="m-0 font-display text-4xl leading-[1.04] tracking-[-1.2px] sm:text-5xl">{job.title}</h1>
+                <div className="mt-1.5 flex flex-wrap gap-2 text-sm text-ink-soft">
+                  <span className="rounded-lg border border-border bg-white px-3 py-1.5">{job.location}{job.is_remote ? ` · ${L("Në distancë", "Remote")}` : ""}</span>
+                  <span className="rounded-lg border border-border bg-white px-3 py-1.5 capitalize">{jobTypeLabel}</span>
+                  {job.experience_level && <span className="rounded-lg border border-border bg-white px-3 py-1.5 capitalize">{job.experience_level}</span>}
+                  {salaryLabel && <span className="whitespace-nowrap rounded-lg bg-[#E9F6EE] px-3 py-1.5 font-semibold text-[#1F6B3E]">{salaryLabel} {L("/ muaj", "/ month")}</span>}
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" className="h-12 gap-2 rounded-[10px] border-border" onClick={handleToggleSave}>
+                  <Bookmark className={`h-[18px] w-[18px] ${isSaved ? "fill-current" : ""}`} />
+                  {isSaved ? L("Ruajtur", "Saved") : L("Ruaj", "Save")}
+                </Button>
+                <Button variant="outline" size="icon" className="h-12 w-12 rounded-[10px] border-border" aria-label={L("Ndaj punën", "Share job")} onClick={handleShare}>
+                  <Share2 className="h-[18px] w-[18px]" />
+                </Button>
+              </div>
+            </div>
           </div>
+        </section>
 
-          {/* Sidebar */}
-          <div className="space-y-6">
-            <BannerSlot placement="job_detail_sidebar" />
-            {/* Company Info */}
-            <Card>
-              <CardHeader>
-                <CardTitle>About {job.companies?.name}</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <p className="text-sm text-muted-foreground">
-                  {job.companies?.description || "No description available"}
-                </p>
-                {job.companies?.website && (
-                  <a
-                    href={job.companies.website}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-sm text-primary hover:underline block"
-                  >
-                    Visit Website →
-                  </a>
-                )}
-              </CardContent>
-            </Card>
+        <div className="mx-auto flex w-full max-w-[1240px] flex-wrap items-start gap-14 px-4 py-12 min-[640px]:px-6 lg:px-8">
+          <article className="flex min-w-0 flex-[999_1_560px] flex-col gap-9 text-[17px] leading-relaxed text-ink-soft">
+            <section className="reveal flex flex-col gap-3">
+              <h2 className="m-0 font-display text-2xl tracking-[-0.5px] text-ink">{L("Rreth pozicionit", "About the role")}</h2>
+              <div className="prose prose-neutral max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeBasicHtml(job.description) }} />
+            </section>
 
-            {/* Job Details */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Job Details</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Posted</span>
-                  <span>{new Date(job.created_at).toLocaleDateString()}</span>
+            {job.requirements && (
+              <section className="reveal flex flex-col gap-3">
+                <h2 className="m-0 font-display text-2xl tracking-[-0.5px] text-ink">{L("Çfarë ju nevojitet", "What you need")}</h2>
+                <div className="prose prose-neutral max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeBasicHtml(job.requirements) }} />
+              </section>
+            )}
+
+            {job.responsibilities && (
+              <section className="reveal flex flex-col gap-3">
+                <h2 className="m-0 font-display text-2xl tracking-[-0.5px] text-ink">{L("Përgjegjësitë", "Responsibilities")}</h2>
+                <div className="prose prose-neutral max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeBasicHtml(job.responsibilities) }} />
+              </section>
+            )}
+
+            {job.skills && job.skills.length > 0 && (
+              <section className="reveal flex flex-col gap-3">
+                <h2 className="m-0 font-display text-2xl tracking-[-0.5px] text-ink">{L("Aftësi të kërkuara", "Required skills")}</h2>
+                <div className="flex flex-wrap gap-2">
+                  {job.skills.map((skill: string, idx: number) => (
+                    <span key={idx} className="rounded-lg bg-muted px-3 py-1.5 text-sm text-ink">{skill}</span>
+                  ))}
                 </div>
-                <Separator />
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Category</span>
-                  <span>{job.category}</span>
-                </div>
-                <Separator />
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Experience</span>
-                  <span className="capitalize">{job.experience_level}</span>
-                </div>
-                <Separator />
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Type</span>
-                  <span className="capitalize">{job.job_type.replace("_", " ")}</span>
-                </div>
-                {job.application_deadline && (
-                  <>
-                    <Separator />
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Deadline</span>
-                      <span>{new Date(job.application_deadline).toLocaleDateString()}</span>
+              </section>
+            )}
+
+            {job.benefits && job.benefits.length > 0 && (
+              <section className="reveal flex flex-col gap-3">
+                <h2 className="m-0 font-display text-2xl tracking-[-0.5px] text-ink">{L("Çfarë përfitoni", "What you get")}</h2>
+                <div className="grid grid-cols-1 gap-3 text-[15px] sm:grid-cols-3">
+                  {job.benefits.map((benefit: string, idx: number) => (
+                    <div key={idx} className="flex flex-col gap-2 rounded-2xl bg-paper p-[18px]">
+                      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#CF1F2A" strokeWidth="1.8"><path d="m5 12 4 4 10-10" /></svg>
+                      <strong className="text-ink">{benefit}</strong>
                     </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {canSeeStats && (
+              <section className="reveal flex items-center justify-around rounded-2xl border border-border py-4 text-center">
+                <div>
+                  <div className="text-2xl font-bold text-brand-red">{jobStats?.views_count ?? 0}</div>
+                  <div className="flex items-center gap-1 text-sm text-muted-foreground"><Eye className="h-3.5 w-3.5" /> {L("Shikime", "Views")}</div>
+                </div>
+                <div className="h-10 w-px bg-border" />
+                <div>
+                  <div className="text-2xl font-bold text-brand-red">{jobStats?.applications_count ?? 0}</div>
+                  <div className="flex items-center gap-1 text-sm text-muted-foreground"><UsersIcon className="h-3.5 w-3.5" /> {L("Aplikime", "Applications")}</div>
+                </div>
+              </section>
+            )}
+
+            <section className="reveal flex flex-wrap items-center gap-5 rounded-[20px] border border-border p-7">
+              <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl font-bold" style={{ background: color.bg, color: color.fg }}>
+                {initials(job.companies?.name)}
+              </span>
+              <div className="flex min-w-0 flex-1 basis-[260px] flex-col gap-0.5">
+                <strong className="text-lg text-ink">{job.companies?.name}</strong>
+                <span className="text-[15px] text-muted-foreground">{job.companies?.description ? htmlToPlainText(job.companies.description).slice(0, 80) : job.location}</span>
+              </div>
+              <Link to={job.companies?.slug ? `/companies/${job.companies.slug}` : "/companies"} className="flex h-11 items-center rounded-[10px] border border-border px-[18px] text-[15px] font-semibold text-ink">
+                {L("Profili i kompanisë dhe të gjitha punët", "Company profile and all jobs")}
+              </Link>
+            </section>
+
+            <div className="reveal flex flex-wrap items-stretch gap-4">
+              <form onSubmit={handleJobAlertSubmit} className="flex flex-1 basis-[280px] flex-col gap-3 rounded-[20px] bg-brand-tint p-[22px]">
+                <strong className="font-display text-xl leading-tight">{L("Merrni punë si kjo me email", "Get jobs like this by email")}</strong>
+                <span className="text-sm leading-relaxed text-ink-soft">
+                  {L(`Punë të reja në ${job.category || "këtë fushë"}, një herë në javë. Falas, ndalo kur të duash.`, `New ${job.category || "jobs like this"} jobs, once a week. Free, stop anytime.`)}
+                </span>
+                {alertStatus === "sent" ? (
+                  <p className="m-0 text-sm font-medium text-[#1F6B3E]">{L("Kontrolloni email-in për të konfirmuar.", "Check your inbox to confirm.")}</p>
+                ) : (
+                  <>
+                    <label className="flex flex-col gap-1.5 text-[13px] text-ink-soft">
+                      {L("Email", "Email")}
+                      <input
+                        type="email"
+                        required
+                        value={alertEmail}
+                        onChange={(e) => setAlertEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        className="h-[46px] rounded-[10px] border border-[#F2C9CC] bg-white px-3.5 text-[15px] text-ink outline-none"
+                      />
+                    </label>
+                    <button type="submit" disabled={alertStatus === "sending"} className="h-[46px] rounded-[10px] bg-brand-red text-[15px] font-semibold text-white disabled:opacity-60">
+                      {alertStatus === "sending" ? L("Duke dërguar…", "Sending…") : L("Më dërgo punë", "Send me jobs")}
+                    </button>
                   </>
                 )}
-              </CardContent>
-            </Card>
+              </form>
+              <div className="relative hidden flex-1 basis-[280px] overflow-hidden rounded-[20px] border border-border bg-white p-[22px] min-[1025px]:hidden lg:flex lg:flex-col lg:gap-3.5">
+                <span aria-hidden="true" className="absolute -bottom-16 -right-11 h-[130px] w-[130px] rounded-full bg-[#EAF2FE]" />
+                <div className="relative flex items-center gap-3">
+                  <Facebook className="h-10 w-10 shrink-0 rounded-full bg-[#1877F2] p-2 text-white" />
+                  <span>
+                    <strong className="block text-base">{L("Ndiqni jobs.al në Facebook", "Follow jobs.al on Facebook")}</strong>
+                    <span className="text-[13px] text-ink-soft"><strong className="text-ink">4,000</strong> {L("persona e ndjekin tashmë", "people already follow")}</span>
+                  </span>
+                </div>
+                <a href="https://www.facebook.com/jobs.al" target="_blank" rel="noreferrer" className="relative flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#1877F2] font-semibold text-white">
+                  {L("Ndiqni në Facebook", "Follow on Facebook")}
+                </a>
+              </div>
+            </div>
+          </article>
 
-            {/* Related Jobs */}
-            {relatedJobs && relatedJobs.length > 0 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Related Jobs</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {relatedJobs.map((relatedJob: any) => (
-                    <Link
-                      key={relatedJob.id}
-                      to={`/jobs/${relatedJob.slug}`}
-                      className="block hover:bg-muted/50 p-3 rounded-lg transition-colors"
-                    >
-                      <h4 className="font-medium mb-1">{relatedJob.title}</h4>
-                      <p className="text-sm text-muted-foreground">{relatedJob.companies?.name}</p>
-                    </Link>
-                  ))}
-                </CardContent>
-              </Card>
+          <aside className="sticky top-6 flex max-w-[380px] flex-1 basis-[320px] flex-col gap-4">
+            <div className="flex flex-col gap-4 rounded-[20px] border border-border bg-white p-7 shadow-[0_16px_40px_rgba(22,24,29,.06)]">
+              {salaryLabel && (
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-sm text-muted-foreground">{L("Paga", "Salary")}</span>
+                  <strong className="font-display text-[30px] tracking-[-0.8px]">{salaryLabel}</strong>
+                  <span className="text-sm text-muted-foreground">{L("në muaj, bruto", "per month, gross")}</span>
+                </div>
+              )}
+              <Button
+                onClick={handleApply}
+                disabled={hasApplied || !job.is_active}
+                className="h-14 rounded-xl bg-brand-red text-[17px] font-semibold hover:bg-brand-dark"
+              >
+                {hasApplied ? L("Keni aplikuar tashmë", "Already applied") : job.is_active ? L("Apliko tani", "Apply now") : L("Pozicioni u mbyll", "Position closed")}
+              </Button>
+              <span className="text-center text-sm text-ink-soft">{L("Apliko me CV-në tënde në jobs.al ose ngarko një PDF", "Apply with your jobs.al CV or upload a PDF")}</span>
+              <div>
+                <Fact label={L("Lloji i punës", "Job type")} value={<span className="capitalize">{jobTypeLabel}</span>} />
+                <Fact label={L("Niveli", "Level")} value={<span className="capitalize">{job.experience_level}</span>} />
+                <Fact label={L("Fusha", "Field")} value={job.category} />
+                {job.application_deadline && (
+                  <Fact label={L("Afati", "Apply by")} value={<strong>{new Date(job.application_deadline).toLocaleDateString(L("sq-AL", "en-GB"), { day: "numeric", month: "short", year: "numeric" })}</strong>} />
+                )}
+                <Fact label={L("Publikuar", "Posted")} value={new Date(job.created_at).toLocaleDateString(L("sq-AL", "en-GB"), { day: "numeric", month: "short", year: "numeric" })} />
+              </div>
+            </div>
+
+            <BannerSlot placement="job_detail_sidebar" />
+
+            <div className="relative flex flex-col gap-3.5 overflow-hidden rounded-[20px] border border-border bg-white p-[22px]">
+              <span aria-hidden="true" className="absolute -bottom-16 -right-11 h-[130px] w-[130px] rounded-full bg-[#EAF2FE]" />
+              <div className="relative flex items-center gap-3">
+                <Facebook className="h-10 w-10 shrink-0 rounded-full bg-[#1877F2] p-2 text-white" />
+                <span>
+                  <strong className="block text-base">{L("Njihni dikë që i përshtatet?", "Know someone who fits?")}</strong>
+                  <span className="text-[13px] text-ink-soft"><strong className="text-ink">4,000</strong> {L("persona e ndjekin tashmë", "people already follow")}</span>
+                </span>
+              </div>
+              <p className="relative m-0 text-sm leading-relaxed text-ink-soft">
+                {L("Ndajeni këtë punë, ose ndiqni jobs.al për të parë punë të reja çdo ditë në Facebook.", "Share this job, or follow jobs.al to see new jobs in your Facebook feed every day.")}
+              </p>
+              <a href="https://www.facebook.com/jobs.al" target="_blank" rel="noreferrer" className="relative flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#1877F2] font-semibold text-white">
+                {L("Ndiqni në Facebook", "Follow on Facebook")}
+              </a>
+            </div>
+          </aside>
+        </div>
+
+        {relatedJobs && relatedJobs.length > 0 && (
+          <section className="border-t border-border bg-paper">
+            <div className="mx-auto max-w-[1240px] px-4 py-16 min-[640px]:px-6 lg:px-8">
+              <h2 className="reveal m-0 mb-6 font-display text-[32px] tracking-[-1px]">{L(`Punë të ngjashme në ${job.location}`, `Similar jobs in ${job.location}`)}</h2>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {relatedJobs.map((rj: any) => (
+                  <Link key={rj.id} to={`/jobs/${rj.slug}`} className="jx-lift reveal flex flex-col gap-1.5 rounded-2xl border border-border bg-white p-[22px]">
+                    <span className="text-sm text-muted-foreground">{rj.companies?.name}</span>
+                    <strong className="text-lg">{rj.title}</strong>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        <Footer />
+
+        {/* Mobile sticky apply bar */}
+        <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-3 border-t border-border bg-white p-3 shadow-[0_-8px_24px_rgba(22,24,29,.08)] sm:hidden">
+          <span className="flex flex-1 flex-col">
+            {salaryLabel && <strong className="text-base">{salaryLabel}</strong>}
+            {job.application_deadline && (
+              <span className="text-xs text-muted-foreground">
+                {L("Afati", "Apply by")} {new Date(job.application_deadline).toLocaleDateString()}
+              </span>
             )}
-          </div>
+          </span>
+          <Button onClick={handleApply} disabled={hasApplied || !job.is_active} className="h-12 rounded-xl bg-brand-red px-6 font-semibold">
+            {hasApplied ? L("Aplikuar", "Applied") : L("Apliko tani", "Apply now")}
+          </Button>
         </div>
       </div>
 
-      {/* Apply Dialog */}
-      {job && (
-        <ApplyToJobDialog
-          job={job}
-          isOpen={isApplyDialogOpen}
-          onClose={() => setIsApplyDialogOpen(false)}
-        />
-      )}
-    </div>
+      {job && <ApplyToJobDialog job={job} isOpen={isApplyDialogOpen} onClose={() => setIsApplyDialogOpen(false)} />}
     </>
   );
 };
