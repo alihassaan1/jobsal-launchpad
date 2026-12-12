@@ -68,24 +68,22 @@ export function subscriberTemplates(d: D): Record<string, T> {
       const total = Number(d.total || jobs.length) || jobs.length;
       const scope = [d.field, d.city].filter(Boolean).join(" · ");
       const first = jobs[0]?.title || "";
-      const n = total;
-      const subject = en
-        ? `${n} new job${n === 1 ? "" : "s"} for you this week`
-        : `${n} punë ${n === 1 ? "e re" : "të reja"} për ju këtë javë`;
+      // No job counts in the copy: small weekly numbers read badly.
+      const subject = en ? "New jobs for you this week" : "Punë të reja për ju këtë javë";
       const preheader = en
-        ? `${first}${n > 1 ? ` and ${n - 1} more` : ""}${d.city ? ` in ${d.city}` : ""}.`
-        : `${first}${n > 1 ? ` dhe ${n - 1} të tjera` : ""}${d.city ? ` në ${d.city}` : ""}.`;
+        ? `${first}${total > 1 ? " and more" : ""}${d.city ? ` in ${d.city}` : ""}.`
+        : `${first}${total > 1 ? " dhe të tjera" : ""}${d.city ? ` në ${d.city}` : ""}.`;
       const intro = en
         ? `Here are this week's newest jobs${d.field ? ` in <b>${d.field}</b>` : ""}${d.city ? ` in <b>${d.city}</b>` : ""}.`
         : `Këto janë punët më të reja të kësaj jave${d.field ? ` në <b>${d.field}</b>` : ""}${d.city ? ` në <b>${d.city}</b>` : ""}.`;
       return {
         subject,
         html: wrapEmail(
-          h1(en ? `${n} new job${n === 1 ? "" : "s"} for you` : `${n} punë ${n === 1 ? "e re" : "të reja"} për ju`)
+          h1(en ? "New jobs for you" : "Punë të reja për ju")
           + p(intro)
           + jobs.map((j) => jobRow(j, `${site}/jobs/${j.slug}`)).join("")
           + button(
-            total > jobs.length ? (en ? `See all ${total} jobs` : `Shiko të ${total} punët`) : (en ? "Browse all jobs" : "Shiko të gjitha punët"),
+            total > jobs.length ? (en ? "See all the new jobs" : "Shiko të gjitha punët e reja") : (en ? "Browse all jobs" : "Shiko të gjitha punët"),
             d.seeAllUrl || `${site}/jobs`,
           )
           + p(

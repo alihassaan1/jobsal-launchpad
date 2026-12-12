@@ -330,7 +330,6 @@ const CompanyProfile = () => {
               >
                 <Heart className={cn("h-4 w-4", isFollowing && "fill-current text-brand-red")} />
                 {isFollowing ? L("Po e ndiqni", "Following") : L("Ndiq", "Follow")}
-                {company.followers_count > 0 && <span className="text-muted-foreground">({company.followers_count})</span>}
               </button>
               {nJobs > 0 && (
                 <a href="#jobs" className="flex h-12 items-center rounded-xl bg-brand-red px-5 font-semibold text-white hover:bg-brand-dark">
@@ -476,7 +475,6 @@ const CompanyProfile = () => {
                 [L("Vendndodhja", "Location"), company.location],
                 [L("Themeluar", "Founded"), company.founded_year],
                 [L("Faqja", "Website"), company.website ? <a href={company.website} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-red">{company.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a> : null],
-                [L("Ndjekës", "Followers"), company.followers_count || 0],
                 [L("Punë të hapura", "Open jobs"), nJobs],
               ]
                 .filter(([, v]) => v !== null && v !== undefined && v !== "")

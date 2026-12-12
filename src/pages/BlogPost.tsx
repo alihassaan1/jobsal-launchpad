@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Link, useNavigate } from "@/lib/router";
 import { supabase } from "@/integrations/supabase/client";
-import { Eye, Share2, Facebook, Linkedin } from "lucide-react";
+import { Share2, Facebook, Linkedin } from "lucide-react";
 import { Helmet } from "react-helmet";
 import { toast } from "sonner";
 import Navigation from "@/components/Navigation";
@@ -253,7 +253,6 @@ const BlogPost = () => {
               <span className="text-[15px] text-ink-soft">
                 <strong className="text-ink">{author?.full_name || "Jobs.al"}</strong>
                 {" · "}{formatDate(post.published_at)}{" · "}{readingTime} {L("min lexim", "min read")}
-                {" · "}<span className="inline-flex items-center gap-1"><Eye className="h-3.5 w-3.5" />{post.views_count}</span>
                 {" · "}{post.language === "en" ? "English" : "Shqip"}
               </span>
               <span className="flex-1" />

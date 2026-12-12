@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Helmet } from "react-helmet";
@@ -80,7 +80,6 @@ const Companies = () => {
   });
 
   const openCount = (c: any) => c.jobs?.[0]?.count || 0;
-  const withOpenJobs = useMemo(() => (companies || []).filter((c: any) => openCount(c) > 0).length, [companies]);
 
   const filteredCompanies = (companies || []).filter((company: any) => {
     const matchesIndustry = industryFilter === "All" || company.industry === industryFilter;
@@ -122,7 +121,7 @@ const Companies = () => {
               {L("Kompanitë që punësojnë në Shqipëri", "Companies hiring in Albania")}
             </h1>
             <p className="m-0 text-lg text-ink-soft">
-              {isLoading ? " " : L(`${withOpenJobs} kompani kanë punë të hapura tani.`, `${withOpenJobs} companies have open jobs right now.`)}
+              {L("Shikoni kush po punëson dhe si është të punosh atje.", "See who is hiring and what it is like to work there.")}
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <label className="flex h-[52px] max-w-[460px] flex-[1_1_320px] items-center gap-2.5 rounded-xl border border-border bg-white px-3.5">

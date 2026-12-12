@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Link } from "@/lib/router";
 import { supabase } from "@/integrations/supabase/client";
-import { Search, Eye, Loader2 } from "lucide-react";
+import { Search, Loader2 } from "lucide-react";
 import { Helmet } from "react-helmet";
 import Navigation from "@/components/Navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -218,7 +218,7 @@ const Blog = () => {
                       <span className="font-display text-3xl font-bold leading-none text-brand-red/40">{i + 1}</span>
                       <span className="flex min-w-0 flex-col gap-1">
                         <span className="line-clamp-2 font-semibold leading-snug group-hover:text-brand-red">{post.title}</span>
-                        <span className="flex items-center gap-1 text-xs text-muted-foreground"><Eye className="h-3 w-3" />{post.views_count} {L("lexime", "views")}</span>
+                        
                       </span>
                     </Link>
                   </li>

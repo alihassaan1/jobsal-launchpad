@@ -310,7 +310,7 @@ const Index = () => {
               <p className="m-0 text-lg text-ink-soft">{L("Publikuar në 14 ditët e fundit, më të rejat në krye.", "Posted in the last 14 days, newest first.")}</p>
             </div>
             <Link to="/jobs" className="font-semibold hover:text-brand-red">
-              {L(`Shiko të ${totalJobs ?? ""} punët →`, `See all ${totalJobs ?? ""} jobs →`)}
+              {L("Shiko të gjitha punët →", "See all jobs →")}
             </Link>
           </div>
 
@@ -339,7 +339,7 @@ const Index = () => {
                   <span className="text-2xl" aria-hidden="true">{cat.icon}</span>
                   <span>
                     <strong className="block text-[17px]">{L(cat.sq, cat.name)}</strong>
-                    <span className="text-sm text-muted-foreground">{L(`${cat.count} punë`, `${cat.count} jobs`)}</span>
+                    <span className="text-sm text-muted-foreground">{L("Shiko punët →", "See jobs →")}</span>
                   </span>
                 </button>
               ))}
@@ -347,7 +347,7 @@ const Index = () => {
                 <ArrowRight className="h-6 w-6" />
                 <span>
                   <strong className="block text-[17px]">{L("Të gjitha fushat", "All fields")}</strong>
-                  <span className="text-sm text-white/70">{L(`${totalJobs ?? 0} punë`, `${totalJobs ?? 0} jobs`)}</span>
+                  <span className="text-sm text-white/70">{L("Shfleto gjithçka", "Browse everything")}</span>
                 </span>
               </Link>
             </div>
