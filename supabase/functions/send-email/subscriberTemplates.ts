@@ -1,7 +1,7 @@
 // Emails for public job-alert subscribers (Albanian or English, by data.language)
 // and English versions of alerts that admins receive.
 // All values in `data` are already HTML-escaped by sanitizeEmailData.
-import { button, details, fmtDate, h1, link, p, wrapEmail } from "../_shared/emailLayout.ts";
+import { EMAIL_ASSETS, button, details, fmtDate, h1, initialsTile, link, p, wrapEmail } from "../_shared/emailLayout.ts";
 
 type D = Record<string, string>;
 type T = { subject: string; html: string };
@@ -10,40 +10,34 @@ const RED = "#CF1F2A";
 const INK = "#16181D";
 const MUTED = "#6B7079";
 const GREEN = "#1F6B3E";
-const FONT = "Inter,-apple-system,'Segoe UI',Roboto,Arial,Helvetica,sans-serif";
-
-const PALETTE = [["#EAF1FB", "#1D4F91"], ["#FCEDEE", "#A8141F"], ["#FFF3DF", "#8A5300"], ["#E9F6EE", "#1F6B3E"], ["#EEF0F3", "#4A4F59"]];
-const colorFor = (seed: string) => {
-  let h = 0;
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  return PALETTE[h % PALETTE.length];
-};
-const initials = (name: string) =>
-  (name || "J").replace(/&[a-z#0-9]+;/gi, "").split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "J";
+const FONT = "'Instrument Sans','Helvetica Neue',Helvetica,Arial,sans-serif";
 
 const parseJobs = (raw?: string): Record<string, string>[] => {
   try { const j = JSON.parse(raw || "[]"); return Array.isArray(j) ? j : []; } catch { return []; }
 };
 
-/** One job row: initials avatar, title, company · city · type, salary on the right. */
-function jobRow(j: Record<string, string>, url: string): string {
-  const [bg, fg] = colorFor(j.company || j.title || "");
+/** One job: initials tile, title (with a star when featured), company · city · type, salary pill. */
+function jobRow(j: Record<string, string>, url: string, en: boolean): string {
   const meta = [j.company, j.location, j.type].filter(Boolean).join(" · ");
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 10px;"><tr><td style="border:1px solid #E6E4E0;border-radius:12px;padding:14px;">
-<a href="${url}" style="text-decoration:none;color:${INK};display:block;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-<td valign="middle" style="width:44px;"><div style="width:40px;height:40px;border-radius:10px;background:${bg};color:${fg};font-size:14px;font-weight:700;text-align:center;line-height:40px;font-family:${FONT};">${initials(j.company || j.title)}</div></td>
-<td valign="middle" style="padding-left:12px;font-family:${FONT};"><div style="font-size:16px;font-weight:700;color:${INK};line-height:1.3;">${j.title}${j.featured === "1" ? ` <span style="font-size:11px;font-weight:700;color:#8A5300;background:#FFF3DF;border-radius:4px;padding:2px 6px;">★</span>` : ""}</div>
-<div style="font-size:13px;color:${MUTED};margin-top:2px;">${meta}</div></td>
-${j.salary ? `<td valign="middle" align="right" style="white-space:nowrap;padding-left:8px;font-size:13px;font-weight:700;color:${GREEN};font-family:${FONT};">${j.salary}</td>` : ""}
-</tr></table></a></td></tr></table>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px;border:1px solid #E6E4E0;border-radius:16px;${j.featured === "1" ? "background:#FFFDF7;" : ""}"><tr>
+<td valign="middle" style="width:60px;padding:16px 0 16px 16px;"><a href="${url}" style="text-decoration:none;">${initialsTile(j.company || j.title)}</a></td>
+<td valign="middle" style="padding:16px 12px;font-family:${FONT};"><a href="${url}" style="text-decoration:none;color:${INK};">
+${j.featured === "1" ? `<div style="margin-bottom:4px;"><span style="font-size:10px;font-weight:700;letter-spacing:1px;color:#8A5300;background:#FFF3DF;border-radius:999px;padding:3px 8px;">${en ? "FEATURED" : "E VEÇUAR"}</span></div>` : ""}
+<div style="font-size:17px;font-weight:700;color:${INK};line-height:1.3;">${j.title}</div>
+<div style="font-size:13px;color:${MUTED};margin-top:3px;">${meta}</div>
+${j.salary ? `<div style="margin-top:8px;"><span style="display:inline-block;font-size:13px;font-weight:700;color:${GREEN};background:#E9F6EE;border-radius:8px;padding:4px 9px;">${j.salary}</span></div>` : ""}
+</a></td>
+<td valign="middle" class="jx-hide" style="width:36px;padding-right:16px;" align="right"><a href="${url}" style="text-decoration:none;font-size:20px;color:${RED};font-weight:700;">&rarr;</a></td>
+</tr></table>`;
 }
 
 function facebookBox(en: boolean): string {
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0 0;"><tr><td style="background:#F7F6F3;border-radius:12px;padding:16px;font-family:${FONT};">
-<div style="font-size:15px;font-weight:700;color:${INK};">${en ? "Follow Jobs.al on Facebook" : "Ndiqni Jobs.al në Facebook"}</div>
-<div style="font-size:13px;color:${MUTED};margin:4px 0 10px;">${en ? "We post new jobs there every day, before Monday's email." : "Ne publikojmë punët e reja atje çdo ditë, para emailit të së hënës."}</div>
-<a href="https://www.facebook.com/jobs.al" style="display:inline-block;background:#1877F2;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:13px;padding:9px 16px;border-radius:8px;">${en ? "Follow the page" : "Ndiqni faqen"}</a>
-</td></tr></table>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0 0;border-radius:16px;background:#F0F5FE;"><tr>
+<td valign="middle" style="width:56px;padding:18px 0 18px 18px;"><img src="${EMAIL_ASSETS}/facebook-blue.png" width="40" height="40" alt="Facebook" style="display:block;border:0;border-radius:20px;background:#1877F2;"></td>
+<td valign="middle" style="padding:18px 14px;font-family:${FONT};"><div style="font-size:15px;font-weight:700;color:${INK};">${en ? "Follow Jobs.al on Facebook" : "Ndiqni Jobs.al në Facebook"}</div>
+<div style="font-size:13px;color:${MUTED};margin-top:2px;">${en ? "New jobs there every day, before Monday's email." : "Punë të reja atje çdo ditë, para emailit të së hënës."}</div></td>
+<td valign="middle" align="right" style="padding:18px 18px 18px 0;"><a href="https://www.facebook.com/jobs.al" style="display:inline-block;background:#1877F2;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:13px;padding:10px 14px;border-radius:10px;white-space:nowrap;">${en ? "Follow" : "Ndiqni"}</a></td>
+</tr></table>`;
 }
 
 export function subscriberTemplates(d: D): Record<string, T> {
@@ -81,7 +75,7 @@ export function subscriberTemplates(d: D): Record<string, T> {
         html: wrapEmail(
           h1(en ? "New jobs for you" : "Punë të reja për ju")
           + p(intro)
-          + jobs.map((j) => jobRow(j, `${site}/jobs/${j.slug}`)).join("")
+          + jobs.map((j) => jobRow(j, `${site}/jobs/${j.slug}`, en)).join("")
           + button(
             total > jobs.length ? (en ? "See all the new jobs" : "Shiko të gjitha punët e reja") : (en ? "Browse all jobs" : "Shiko të gjitha punët"),
             d.seeAllUrl || `${site}/jobs`,

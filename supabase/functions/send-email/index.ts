@@ -4,7 +4,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { packageTemplates } from "./packageTemplates.ts";
 import { lifecycleTemplates } from "./templates.ts";
 import { adminEnglishTemplates, subscriberTemplates } from "./subscriberTemplates.ts";
-import { wrapEmail } from "../_shared/emailLayout.ts";
+import { EYEBROW_SLOT, eyebrowRow, wrapEmail } from "../_shared/emailLayout.ts";
 import { requireAdmin, requireInternal } from "../_shared/auth.ts";
 import { sanitizeEmailData } from "../_shared/emailSecurity.ts";
 
@@ -28,6 +28,35 @@ function getEmailTemplate(templateSlug: string, data: Record<string, string>, to
   };
   return templates[templateSlug] || templates["welcome"];
 }
+
+// The small label above each email's headline: [Albanian, English].
+const EYEBROWS: Record<string, [string, string]> = {
+  "welcome": ["Mirë se vini", "Welcome"],
+  "employer-welcome": ["Mirë se vini", "Welcome"],
+  "weekly-job-alert": ["Punët e javës", "This week's jobs"],
+  "weekly-digest": ["Punët e javës", "This week's jobs"],
+  "job-match": ["Punë për ju", "Jobs for you"],
+  "application-confirmation": ["Aplikimi u dërgua", "Application sent"],
+  "application-status": ["Aplikimi juaj", "Your application"],
+  "interview-scheduled": ["Intervistë", "Interview"],
+  "new-applicant": ["Aplikant i ri", "New applicant"],
+  "job-expiring": ["Njoftimi juaj", "Your listing"],
+  "subscribe-confirm": ["Njoftimet për punë", "Job alerts"],
+  "profile-incomplete": ["Profili juaj", "Your profile"],
+  "resume-upload-reminder": ["CV-ja juaj", "Your CV"],
+  "resume-reminder-1": ["CV-ja juaj", "Your CV"],
+  "resume-reminder-2": ["CV-ja juaj", "Your CV"],
+  "resume-reminder-final": ["CV-ja juaj", "Your CV"],
+  "reactivation": ["Punë të reja", "New jobs"],
+  "role-upgrade-employer": ["Llogaria juaj", "Your account"],
+  "payment-receipt": ["Pagesa", "Payment"],
+  "payment-failed": ["Pagesa", "Payment"],
+  "invoice-overdue": ["Fatura", "Invoice"],
+  "subscription-renewal": ["Abonimi", "Subscription"],
+  "subscription-expired": ["Abonimi", "Subscription"],
+  "ad-performance-weekly": ["Raporti javor", "Weekly report"],
+  "admin-payment-notification": ["Pagesë e re", "New payment"],
+};
 
 // Alerts to site admins (and the info@ inbox) are sent in English.
 // deno-lint-ignore no-explicit-any
@@ -74,6 +103,11 @@ serve(async (req) => {
     // Get email template
     const toAdmin = await isAdminRecipient(supabase, to).catch(() => false);
     const template = getEmailTemplate(templateSlug, sanitizeEmailData(data), toAdmin);
+    {
+      const english = toAdmin || String(data.language ?? "") === "en" || templateSlug === "admin-payment-notification";
+      const label = EYEBROWS[templateSlug] || (templateSlug.startsWith("package-") || templateSlug.startsWith("subscription-") ? ["Paketa juaj", "Your package"] : null);
+      template.html = template.html.replace(EYEBROW_SLOT, label ? eyebrowRow(label[english ? 1 : 0], english ? "en" : "sq") : "");
+    }
 
     // Job-alert emails carry a one-click unsubscribe header (RFC 8058).
     const unsubscribeToken = String(data.unsubscribeToken ?? "").trim();
