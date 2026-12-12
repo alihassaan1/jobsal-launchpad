@@ -1,521 +1,309 @@
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { 
-  FileText, 
-  Sparkles, 
-  Download, 
-  Eye, 
-  CheckCircle, 
-  ArrowRight, 
-  Star,
-  Users,
-  Zap,
-  Shield,
-  MessageSquare
-} from "lucide-react";
-import { Link, useNavigate } from "@/lib/router";
 import { useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import { Helmet } from "react-helmet";
+import { Link } from "@/lib/router";
+import { supabase } from "@/integrations/supabase/client";
+import { useLanguage } from "@/contexts/LanguageContext";
+import Navigation from "@/components/Navigation";
+import ResumeThumbnail from "@/components/resume-templates/ResumeThumbnail";
+import { RESUME_TEMPLATES, SAMPLE_RESUME } from "@/components/resume-templates/registry";
 
-const ResumeBuilderLanding = () => {
-  const navigate = useNavigate();
+const Tick = () => (
+  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F8A4C" strokeWidth="2.4" className="shrink-0">
+    <path d="m5 12 4 4 10-10" />
+  </svg>
+);
+
+const FEATURES = [
+  {
+    bg: "#FCEDEE", stroke: "#CF1F2A",
+    icon: <path d="M12 3l1.8 4.8L18.6 9.6l-4.8 1.8L12 16.2l-1.8-4.8L5.4 9.6l4.8-1.8z" />,
+    t: ["Ndihmë me shkrim nga AI", "AI writing help"],
+    d: ["Përmirësoni përmbledhjen dhe përvojën me një klikim, në shqip ose anglisht.", "Improve your summary and experience in one click, in Albanian or English."],
+  },
+  {
+    bg: "#EAF1FB", stroke: "#1D4F91",
+    icon: <path d="M12 16V4m0 0-5 5m5-5 5 5M4 20h16" />,
+    t: ["Importoni CV-në e vjetër", "Import your old CV"],
+    d: ["Ngarkoni PDF, Word ose tekst dhe fushat plotësohen vetë. Pastaj vetëm e rregulloni.", "Upload a PDF, Word or text file and the fields fill themselves. Then just tidy it up."],
+  },
+  {
+    bg: "#FFF3DF", stroke: "#8A5300",
+    icon: <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></>,
+    t: ["Modele profesionale", "Professional templates"],
+    d: ["Modele të thjeshta që lexohen mirë nga sistemet ATS, dhe modele me foto.", "Clean layouts that ATS systems read correctly, plus layouts with a photo."],
+  },
+  {
+    bg: "#E9F6EE", stroke: "#1F6B3E",
+    icon: <path d="M12 4v12m0 0-5-5m5 5 5-5M4 20h16" />,
+    t: ["Shkarkim PDF", "PDF download"],
+    d: ["Një PDF i pastër, gati për email ose për ta printuar.", "A clean PDF, ready to email or print."],
+  },
+  {
+    bg: "#F3ECFA", stroke: "#5B2E8A",
+    icon: <><circle cx="12" cy="12" r="3" /><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /></>,
+    t: ["Punëdhënësit ju gjejnë", "Employers can find you"],
+    d: ["Nëse e aktivizoni, CV-ja shfaqet te kompanitë që kërkojnë kandidatë. Ju vendosni.", "If you switch it on, your CV shows up for companies searching for candidates. You decide."],
+  },
+  {
+    bg: "#EEF0F3", stroke: "#4A4F59",
+    icon: <path d="M5 12h14m-6-6 6 6-6 6" />,
+    t: ["Aplikim me një klikim", "One-click applications"],
+    d: ["Përdorni CV-në e ruajtur për çdo punë në jobs.al, pa e ngarkuar sërish.", "Use your saved CV for any job on jobs.al without uploading it again."],
+  },
+];
+
+const STEPS = [
+  { t: ["Zgjidhni një model", "Pick a template"], d: ["Të thjeshta për sistemet ATS ose me foto. Mund ta ndërroni kur të doni pa humbur tekstin.", "Simple layouts for ATS systems, or ones with a photo. Switch any time without losing your text."] },
+  { t: ["Shkruani me ndihmën e AI", "Write it with AI help"], d: ["Shtoni përvojën, shkollimin dhe aftësitë. AI ju sugjeron përmbledhjen dhe rreshtat e përvojës.", "Add your experience, education and skills. AI suggests your summary and experience lines."] },
+  { t: ["Shkarkoni dhe aplikoni", "Download and apply"], d: ["Ruajeni si PDF, ose aplikoni direkt për punët në jobs.al me CV-në e ruajtur.", "Save it as a PDF, or apply straight to jobs on jobs.al with your saved CV."] },
+];
+
+const FAQS = [
+  { q: ["A është falas?", "Is it free?"], a: ["Po. Krijimi, ndihma nga AI dhe shkarkimi në PDF janë falas.", "Yes. Building your CV, the AI help and the PDF download are all free."] },
+  { q: ["Në çfarë formati e shkarkoj?", "What format do I download?"], a: ["Në PDF. Mund të importoni CV-në tuaj ekzistuese nga PDF, Word ose tekst.", "PDF. You can import your existing CV from a PDF, Word or text file."] },
+  { q: ["A e shohin punëdhënësit CV-në time?", "Do employers see my CV?"], a: ["Vetëm kompanitë ku aplikoni, ose të gjithë punëdhënësit nëse e bëni profilin të dukshëm. E ndryshoni kur të doni.", "Only the companies you apply to, or all employers if you make your profile visible. You can change that any time."] },
+  { q: ["A mund ta ndryshoj më vonë?", "Can I edit it later?"], a: ["Po. CV-të tuaja ruhen te llogaria juaj dhe mund t'i ndryshoni ose t'i shkarkoni sërish.", "Yes. Your CVs are saved in your account, and you can edit or download them again."] },
+];
+
+export default function ResumeBuilderLanding() {
+  const { language, L } = useLanguage();
+  const sq = language === "sq";
+  const pick = (pair: string[]) => (sq ? pair[0] : pair[1]);
+  const pageUrl = sq ? "https://jobs.al/ai-resume-builder" : "https://jobs.al/en/ai-resume-builder";
 
   useEffect(() => {
-    // Track page view
-    const trackPageView = async () => {
-      await supabase.from('analytics').insert({
-        event_type: 'resume_builder_en_page_view',
-        event_data: { page: '/ai-resume-builder', language: 'en' }
-      });
-    };
-    trackPageView();
-  }, []);
-
-  const features = [
-    {
-      icon: <Sparkles className="h-10 w-10 text-primary" />,
-      title: "AI-Powered Suggestions",
-      description: "Get intelligent recommendations to improve your work experience and professional summary with one click."
-    },
-    {
-      icon: <FileText className="h-10 w-10 text-primary" />,
-      title: "Modern, ATS-Friendly Templates",
-      description: "Choose from professionally designed templates optimized for Applicant Tracking Systems."
-    },
-    {
-      icon: <Eye className="h-10 w-10 text-primary" />,
-      title: "Instant Employer Visibility",
-      description: "Your resume becomes discoverable to hiring companies through our integrated ATS platform."
-    },
-    {
-      icon: <Download className="h-10 w-10 text-primary" />,
-      title: "One-Click Export",
-      description: "Download your professional resume as PDF or Word document instantly."
-    }
-  ];
-
-  const testimonials = [
-    {
-      name: "Elira Hoxha",
-      role: "Marketing Specialist",
-      quote: "The AI suggestions helped me craft a better summary! I built my resume and got interview calls within days.",
-      avatar: "EH"
-    },
-    {
-      name: "Denis Kelmendi",
-      role: "Software Developer",
-      quote: "Jobs.al's resume builder made the process so simple. The templates are modern and professional!",
-      avatar: "DK"
-    },
-    {
-      name: "Sara Meta",
-      role: "HR Manager",
-      quote: "I found my perfect candidate through Jobs.al. The ATS integration makes hiring so much easier.",
-      avatar: "SM"
-    }
-  ];
-
-  const faqs = [
-    {
-      question: "Is Jobs.al's resume builder free?",
-      answer: "Yes! Our basic resume builder is completely free to use. You can create, edit, and download your resume at no cost. Premium templates and advanced AI features are available with our paid plans."
-    },
-    {
-      question: "Can I download my resume as a PDF?",
-      answer: "Absolutely! You can download your resume in both PDF and Word (DOC) formats with just one click. The formatting stays professional and ATS-compatible."
-    },
-    {
-      question: "Do employers see my resume?",
-      answer: "When you create a resume on Jobs.al, it becomes discoverable by employers using our Applicant Tracking System. You control your privacy settings and can choose which information to share."
-    },
-    {
-      question: "What makes your templates ATS-friendly?",
-      answer: "Our templates are specifically designed to be parsed correctly by Applicant Tracking Systems. They use standard formatting, clear section headers, and avoid graphics that might confuse ATS software."
-    },
-    {
-      question: "Can I edit my resume after creating it?",
-      answer: "Yes! You can access and edit your resume anytime from your dashboard. All changes are saved automatically, and you can download updated versions whenever needed."
-    }
-  ];
-
-  const handleCTAClick = (destination: string) => {
-    // Track conversion
-    supabase.from('analytics').insert({
-      event_type: 'resume_builder_en_cta_click',
-      event_data: { 
-        destination,
-        utm_source: 'resume_builder_en',
-        language: 'en'
-      }
+    void supabase.from("analytics").insert({
+      event_type: sq ? "resume_builder_al_page_view" : "resume_builder_en_page_view",
+      event_data: { page: "/ai-resume-builder", language: sq ? "sq" : "en" },
     });
-    navigate(destination);
+  }, [sq]);
+
+  const trackCta = (destination: string) => {
+    void supabase.from("analytics").insert({
+      event_type: sq ? "resume_builder_al_cta_click" : "resume_builder_en_cta_click",
+      event_data: { destination, utm_source: sq ? "resume_builder_al" : "resume_builder_en", language: sq ? "sq" : "en" },
+    });
   };
+
+  const title = L("Krijuesi falas i CV-së me AI | Krijo CV profesionale online | Jobs.al", "Free AI CV Builder | Create a Professional CV Online | Jobs.al");
+  const description = L(
+    "Krijo CV-në online falas me ndihmën e AI. Modele të përshtatshme për ATS, shkarkim PDF, shqip ose anglisht, dhe aplikim me një klikim për punë në Shqipëri.",
+    "Build your CV online for free with AI help. ATS-friendly templates, PDF download, Albanian or English, and one-click applications to jobs in Albania.",
+  );
 
   return (
     <>
       <Helmet>
-        <html lang="en" />
-        <title>Free AI Resume Builder — Create Professional CV Online | Jobs.al</title>
-        <meta name="description" content="Build your professional resume online for free with Jobs.al's AI-powered CV builder. ATS-friendly templates, instant PDF export & direct employer visibility. Apply to jobs in Albania easily." />
-        <meta name="keywords" content="resume builder, AI CV maker, free resume builder, online CV builder, professional resume templates, ATS resume, build resume albania, krijo cv, job apply albania, cv for albania jobs, albania job apply, create cv online free" />
-        <meta property="og:title" content="Free AI Resume Builder — Create Professional CV Online | Jobs.al" />
-        <meta property="og:description" content="Build your professional resume for free with AI. ATS-friendly templates & instant PDF export." />
+        <title>{title}</title>
+        <meta name="description" content={description} />
+        <meta name="keywords" content="krijo cv, cv online falas, resume builder, AI CV maker, free resume builder, online CV builder, ATS resume, cv shqip, build resume albania, job apply albania" />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
         <meta property="og:type" content="website" />
-        <meta property="og:url" content="https://jobs.al/ai-resume-builder" />
+        <meta property="og:url" content={pageUrl} />
         <meta property="og:image" content="https://jobs.al/og-image.jpg" />
-        <link rel="alternate" hrefLang="en" href="https://jobs.al/ai-resume-builder" />
-        <link rel="alternate" hrefLang="sq" href="https://jobs.al/resume-builder-al" />
-        <link rel="canonical" href="https://jobs.al/ai-resume-builder" />
-        
+        <link rel="canonical" href={pageUrl} />
+        <link rel="alternate" hrefLang="sq" href="https://jobs.al/ai-resume-builder" />
+        <link rel="alternate" hrefLang="en" href="https://jobs.al/en/ai-resume-builder" />
         <script type="application/ld+json">
           {JSON.stringify({
             "@context": "https://schema.org",
             "@type": "SoftwareApplication",
-            "name": "Jobs.al AI Resume Builder",
-            "applicationCategory": "BusinessApplication",
-            "offers": {
-              "@type": "Offer",
-              "price": "0",
-              "priceCurrency": "EUR"
-            },
-            "operatingSystem": "Web",
-            "url": "https://jobs.al/ai-resume-builder",
-            "description": "Free online AI-powered resume builder for creating professional, ATS-friendly resumes",
-            "inLanguage": ["en", "sq"],
-            "featureList": "AI-powered suggestions, ATS-friendly templates, PDF export, Employer visibility"
+            name: "Jobs.al AI CV Builder",
+            applicationCategory: "BusinessApplication",
+            offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+            operatingSystem: "Web",
+            url: pageUrl,
+            inLanguage: ["sq", "en"],
+            featureList: "AI writing help, CV import from PDF or Word, ATS-friendly templates, PDF download, employer visibility",
+          })}
+        </script>
+        <script type="application/ld+json">
+          {JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "FAQPage",
+            mainEntity: FAQS.map((f) => ({ "@type": "Question", name: pick(f.q), acceptedAnswer: { "@type": "Answer", text: pick(f.a) } })),
           })}
         </script>
       </Helmet>
 
-      <div className="min-h-screen bg-background">
-        {/* Language Toggle Bar */}
-        <div className="bg-muted/50 border-b">
-          <div className="container mx-auto px-4 py-2">
-            <div className="flex items-center justify-end gap-4 text-sm">
-              <span className="text-muted-foreground">Language:</span>
-              <div className="flex items-center gap-2 text-foreground font-semibold">
-                <span className="text-lg">🇬🇧</span>
-                <span>English</span>
+      <div className="bg-background text-ink">
+        <Navigation />
+        {/* Hero */}
+        <section className="relative overflow-hidden border-b border-border bg-paper">
+          <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-14 px-4 pb-16 pt-14 min-[640px]:px-6 lg:px-8 lg:pb-20 lg:pt-[88px]">
+            <div className="flex flex-[999_1_540px] flex-col gap-6">
+              <span className="text-[13px] font-bold uppercase tracking-[1.2px] text-brand-red">{L("Krijuesi falas i CV-së", "Free CV builder")}</span>
+              <h1 className="m-0 font-display text-[40px] leading-[1.02] tracking-[-1.4px] sm:text-[64px] sm:tracking-[-2.2px]">
+                {L("Një CV që ju sjell intervistën.", "A CV that gets you the interview.")}
+              </h1>
+              <p className="m-0 max-w-[560px] text-lg leading-relaxed text-ink-soft sm:text-[19px]">
+                {L(
+                  "Zgjidhni një model, shkruani me ndihmën e AI dhe shkarkojeni si PDF. Pastaj aplikoni për punë në jobs.al me një klikim.",
+                  "Pick a template, write it with AI help and download it as a PDF. Then apply for jobs on jobs.al in one click.",
+                )}
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <Link to="/resume-builder" onClick={() => trackCta("/resume-builder")} className="flex h-14 items-center rounded-xl bg-brand-red px-7 text-[17px] font-semibold text-white hover:bg-brand-dark">
+                  {L("Krijo CV-në time", "Build my CV")}
+                </Link>
+                <a href="#templates" className="flex h-14 items-center rounded-xl border border-ink px-7 text-[17px] font-semibold text-ink">
+                  {L("Shiko modelet", "See the templates")}
+                </a>
               </div>
-              <a 
-                href="/resume-builder-al" 
-                className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
-              >
-                <span className="text-lg">🇦🇱</span>
-                <span>Shqip</span>
-              </a>
-            </div>
-          </div>
-        </div>
-
-        {/* Hero Section */}
-        <section className="relative py-20 md:py-28 bg-gradient-hero overflow-hidden">
-        <div className="absolute inset-0 opacity-10">
-          <div className="absolute inset-0" style={{
-            backgroundImage: `repeating-linear-gradient(45deg, transparent, transparent 35px, rgba(255,255,255,.1) 35px, rgba(255,255,255,.1) 70px)`
-          }}></div>
-        </div>
-        
-        <div className="container mx-auto px-4 relative z-10">
-          <div className="text-center max-w-4xl mx-auto">
-            <Badge className="mb-6 bg-white/20 text-white border-white/30 hover:bg-white/30">
-              <Sparkles className="h-3 w-3 mr-1" />
-              AI-Powered Resume Builder
-            </Badge>
-            
-            <h1 className="text-4xl md:text-6xl font-bold text-white mb-6 leading-tight">
-              Create a Professional Resume in Minutes with AI ✨
-            </h1>
-            
-            <p className="text-xl text-white/90 mb-10 max-w-3xl mx-auto leading-relaxed">
-              Free online resume builder with modern templates and instant ATS optimization. Stand out and get hired faster on Jobs.al.
-            </p>
-            
-            <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-              <Button 
-                size="lg" 
-                onClick={() => handleCTAClick('/resume-builder')}
-                className="bg-white text-primary hover:bg-white/90 shadow-2xl hover:shadow-xl transition-all duration-300 text-lg px-8 py-6 group"
-              >
-                <FileText className="mr-2 h-5 w-5" />
-                Start Building My Resume
-                <ArrowRight className="ml-2 h-5 w-5 group-hover:translate-x-1 transition-transform" />
-              </Button>
-              
-              <Button 
-                size="lg" 
-                variant="outline"
-                onClick={() => handleCTAClick('/resume-templates')}
-                className="border-2 border-white/30 bg-white/10 text-white hover:bg-white/20 backdrop-blur text-lg px-8 py-6"
-              >
-                <Star className="mr-2 h-5 w-5" />
-                Explore Templates
-              </Button>
+              <div className="flex flex-wrap gap-5 text-sm text-ink-soft">
+                <span className="flex items-center gap-2"><Tick />{L("Falas", "Free")}</span>
+                <span className="flex items-center gap-2"><Tick />{L("Shqip ose anglisht", "Albanian or English")}</span>
+                <span className="flex items-center gap-2"><Tick />{L("Shkarkim PDF", "PDF download")}</span>
+              </div>
             </div>
 
-            {/* Quick Stats */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mt-16 text-white">
-              <div className="animate-fade-up">
-                <div className="text-3xl md:text-4xl font-bold">10,000+</div>
-                <div className="text-white/80 text-sm">Resumes Created</div>
+            <div aria-hidden="true" className="relative hidden min-h-[440px] flex-[1_1_400px] sm:block">
+              <div className="absolute left-10 top-[30px] h-[400px] w-[300px] -rotate-[5deg] rounded-2xl border border-border bg-white shadow-[0_20px_50px_rgba(22,24,29,.10)]" />
+              <div className="jx-drift absolute left-[90px] top-0 flex h-[420px] w-[320px] flex-col gap-3.5 rounded-2xl border border-border bg-white p-7 shadow-[0_30px_60px_rgba(22,24,29,.16)]">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[#FCEDEE] font-bold text-[#A8141F]">EH</span>
+                  <span className="flex flex-1 flex-col gap-1.5"><span className="h-3 w-[70%] rounded bg-ink" /><span className="h-2 w-[45%] rounded bg-brand-red" /></span>
+                </div>
+                <span className="h-px bg-border" />
+                <span className="h-2 w-[34%] rounded bg-ink" />
+                <span className="h-[7px] w-full rounded bg-border" />
+                <span className="h-[7px] w-[92%] rounded bg-border" />
+                <span className="h-[7px] w-[80%] rounded bg-border" />
+                <span className="mt-1.5 h-2 w-[40%] rounded bg-ink" />
+                <span className="h-[7px] w-[96%] rounded bg-border" />
+                <span className="h-[7px] w-[70%] rounded bg-border" />
+                <div className="mt-1.5 flex flex-wrap gap-1.5"><span className="h-[22px] w-16 rounded-md bg-paper" /><span className="h-[22px] w-[50px] rounded-md bg-paper" /><span className="h-[22px] w-[72px] rounded-md bg-paper" /></div>
               </div>
-              <div className="animate-fade-up" style={{animationDelay: '0.1s'}}>
-                <div className="text-3xl md:text-4xl font-bold">500+</div>
-                <div className="text-white/80 text-sm">Employers</div>
-              </div>
-              <div className="animate-fade-up" style={{animationDelay: '0.2s'}}>
-                <div className="text-3xl md:text-4xl font-bold">50+</div>
-                <div className="text-white/80 text-sm">Templates</div>
-              </div>
-              <div className="animate-fade-up" style={{animationDelay: '0.3s'}}>
-                <div className="text-3xl md:text-4xl font-bold">95%</div>
-                <div className="text-white/80 text-sm">Success Rate</div>
+              <div className="absolute bottom-9 right-0 flex w-[250px] flex-col gap-2 rounded-2xl bg-ink px-[18px] py-4 text-white shadow-[0_20px_40px_rgba(22,24,29,.25)]">
+                <span className="text-xs font-bold uppercase tracking-[.8px] text-[#FF8A8F]">{L("Sugjerim nga AI", "AI suggestion")}</span>
+                <span className="text-sm leading-snug text-[#E6E7EA]">
+                  {L("\"Menaxhova fushata për 12 klientë dhe rrita shitjet online me 30%.\"", "\"Managed campaigns for 12 clients and grew online sales by 30%.\"")}
+                </span>
+                <span className="self-start rounded-md bg-brand-red px-2.5 py-1 text-xs font-bold">{L("Përdore", "Use it")}</span>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Feature Highlights */}
-      <section className="py-16 md:py-24 bg-background">
-        <div className="container mx-auto px-4">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-4xl font-bold mb-4 text-foreground">
-              Why Choose Our Resume Builder?
-            </h2>
-            <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-              Everything you need to create a standout resume that gets noticed by employers
-            </p>
+        {/* Import strip */}
+        <section className="mx-auto max-w-[1240px] px-4 pt-8 min-[640px]:px-6 lg:px-8">
+          <div className="reveal flex flex-wrap items-center justify-between gap-x-6 gap-y-4 rounded-[20px] border border-dashed border-[#D3D0CA] px-7 py-6">
+            <span className="flex items-center gap-3.5">
+              <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EAF1FB]">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1D4F91" strokeWidth="2"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 20h16" /></svg>
+              </span>
+              <span className="flex flex-col gap-0.5">
+                <strong className="text-[17px]">{L("Keni tashmë një CV?", "Already have a CV?")}</strong>
+                <span className="text-[15px] text-ink-soft">{L("Ngarkoni PDF ose Word dhe ne i plotësojmë fushat për ju.", "Upload a PDF or Word file and we fill in the fields for you.")}</span>
+              </span>
+            </span>
+            <Link to="/resume-builder?import=1" onClick={() => trackCta("/resume-builder?import=1")} className="flex h-12 items-center rounded-xl bg-ink px-[22px] font-semibold text-white">
+              {L("Ngarko CV-në", "Upload my CV")}
+            </Link>
           </div>
+        </section>
 
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
-            {features.map((feature, index) => (
-              <Card 
-                key={index} 
-                className="border-0 shadow-lg hover:shadow-2xl transition-all duration-500 hover:-translate-y-2 bg-card animate-fade-up"
-                style={{animationDelay: `${index * 0.1}s`}}
-              >
-                <CardContent className="p-6 text-center">
-                  <div className="mb-4 flex justify-center">
-                    {feature.icon}
-                  </div>
-                  <h3 className="text-xl font-semibold mb-3 text-foreground">
-                    {feature.title}
-                  </h3>
-                  <p className="text-muted-foreground leading-relaxed">
-                    {feature.description}
-                  </p>
-                </CardContent>
-              </Card>
+        {/* Steps */}
+        <section className="mx-auto max-w-[1240px] px-4 py-16 min-[640px]:px-6 lg:px-8 lg:py-[88px]">
+          <h2 className="reveal m-0 mb-10 font-display text-3xl tracking-[-1.2px] sm:text-[44px] sm:tracking-[-1.4px]">{L("Gati në tre hapa", "Ready in three steps")}</h2>
+          <div className="grid gap-6 sm:grid-cols-3">
+            {STEPS.map((s, i) => (
+              <div key={i} className="reveal flex flex-col gap-2.5 border-t-2 border-ink pt-5">
+                <span className="font-display text-sm font-bold text-brand-red">{String(i + 1).padStart(2, "0")}</span>
+                <h3 className="m-0 text-[22px]">{pick(s.t)}</h3>
+                <p className="m-0 text-base leading-relaxed text-ink-soft">{pick(s.d)}</p>
+              </div>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* SEO Content Section */}
-      <section className="py-16 bg-muted/30">
-        <div className="container mx-auto px-4">
-          <div className="max-w-4xl mx-auto">
-            <article className="prose prose-lg max-w-none">
-              <h2 className="text-3xl font-bold mb-6 text-foreground">
-                How to Create a Professional Resume Online
-              </h2>
-              
-              <p className="text-muted-foreground leading-relaxed mb-6">
-                Creating a professional resume has never been easier with Jobs.al's <strong>online resume builder</strong>. Our platform combines cutting-edge AI technology with modern, ATS-friendly templates to help you craft the perfect CV in minutes. Whether you're a recent graduate or an experienced professional, our <strong>free CV builder</strong> provides all the tools you need to showcase your skills and experience effectively.
-              </p>
-
-              <h3 className="text-2xl font-semibold mb-4 text-foreground">
-                Benefits of Using an AI Resume Builder in Albania
-              </h3>
-              
-              <p className="text-muted-foreground leading-relaxed mb-6">
-                The Albanian job market is competitive, and having a professionally crafted resume is essential. Our <strong>AI resume maker</strong> analyzes your work experience and provides intelligent suggestions to improve your content. From optimizing your professional summary to highlighting key achievements, our AI ensures your resume stands out to both recruiters and Applicant Tracking Systems (ATS).
-              </p>
-
-              <p className="text-muted-foreground leading-relaxed mb-6">
-                What makes Jobs.al unique is the direct connection to employers. When you create a resume on our platform, it automatically becomes discoverable by hundreds of <Link to="/jobs" className="text-primary hover:underline">companies actively hiring</Link> in Albania. This gives you a significant advantage over traditional resume builders that simply let you download a document.
-              </p>
-
-              <h3 className="text-2xl font-semibold mb-4 text-foreground">
-                Why Jobs.al is the Best Resume Builder for Job Seekers
-              </h3>
-              
-              <p className="text-muted-foreground leading-relaxed mb-6">
-                Jobs.al isn't just a resume builder—it's a complete career platform. Our integrated approach means your resume works for you 24/7. Employers using our ATS can discover your profile, match your skills to open positions, and reach out directly. Combined with our extensive <Link to="/jobs" className="text-primary hover:underline">job board</Link> featuring opportunities from <Link to="/companies" className="text-primary hover:underline">top companies in Albania</Link>, Jobs.al provides everything you need to accelerate your career.
-              </p>
-
-              <p className="text-muted-foreground leading-relaxed">
-                Start building your professional resume today with Jobs.al's <strong>free online resume builder</strong> and take the first step toward landing your dream job in Albania.
-              </p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      {/* Interactive Preview Section */}
-      <section className="py-16 md:py-24 bg-background">
-        <div className="container mx-auto px-4">
-          <div className="max-w-5xl mx-auto">
-            <div className="text-center mb-12">
-              <h2 className="text-3xl md:text-4xl font-bold mb-4 text-foreground">
-                See It In Action
-              </h2>
-              <p className="text-muted-foreground text-lg">
-                Watch how easy it is to create a professional resume
-              </p>
-            </div>
-
-            <div className="grid md:grid-cols-2 gap-8 items-center">
-              <div className="space-y-6">
-                <div className="flex items-start gap-4">
-                  <div className="bg-primary/10 p-3 rounded-lg">
-                    <CheckCircle className="h-6 w-6 text-primary" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-lg mb-2 text-foreground">Choose Your Template</h3>
-                    <p className="text-muted-foreground">Select from 50+ professional templates designed by experts</p>
-                  </div>
+        {/* Features */}
+        <section className="border-y border-border bg-paper">
+          <div className="mx-auto max-w-[1240px] px-4 py-16 min-[640px]:px-6 lg:px-8 lg:py-[88px]">
+            <h2 className="reveal m-0 mb-10 max-w-[680px] font-display text-3xl tracking-[-1.2px] sm:text-[44px] sm:tracking-[-1.4px]">{L("Gjithçka që ju duhet, falas", "Everything you need, free")}</h2>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {FEATURES.map((f, i) => (
+                <div key={i} className="reveal flex flex-col gap-2.5 rounded-[20px] border border-border bg-white p-7">
+                  <span aria-hidden="true" className="flex h-11 w-11 items-center justify-center rounded-xl" style={{ background: f.bg }}>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={f.stroke} strokeWidth="2">{f.icon}</svg>
+                  </span>
+                  <h3 className="m-0 text-[19px]">{pick(f.t)}</h3>
+                  <p className="m-0 text-[15px] leading-relaxed text-ink-soft">{pick(f.d)}</p>
                 </div>
-
-                <div className="flex items-start gap-4">
-                  <div className="bg-primary/10 p-3 rounded-lg">
-                    <Zap className="h-6 w-6 text-primary" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-lg mb-2 text-foreground">Fill In Your Details</h3>
-                    <p className="text-muted-foreground">Add your experience, education, and skills with AI assistance</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4">
-                  <div className="bg-primary/10 p-3 rounded-lg">
-                    <Download className="h-6 w-6 text-primary" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-lg mb-2 text-foreground">Download & Apply</h3>
-                    <p className="text-muted-foreground">Export as PDF/Word and start applying to jobs immediately</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="relative">
-                <div className="bg-gradient-to-br from-primary/10 to-primary/5 p-8 rounded-2xl border border-primary/20 shadow-2xl">
-                  <div className="bg-white rounded-lg p-6 shadow-lg">
-                    <div className="space-y-4">
-                      <div className="h-4 bg-muted rounded w-3/4"></div>
-                      <div className="h-3 bg-muted/70 rounded w-full"></div>
-                      <div className="h-3 bg-muted/70 rounded w-5/6"></div>
-                      <div className="pt-4 space-y-2">
-                        <div className="h-3 bg-primary/20 rounded w-2/3"></div>
-                        <div className="h-3 bg-primary/20 rounded w-3/4"></div>
-                        <div className="h-3 bg-primary/20 rounded w-1/2"></div>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="absolute -top-4 -right-4 bg-primary text-white p-3 rounded-full shadow-lg animate-pulse">
-                    <Sparkles className="h-6 w-6" />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Testimonials */}
-      <section className="py-16 bg-muted/30">
-        <div className="container mx-auto px-4">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold mb-4 text-foreground">
-              What Our Users Say
-            </h2>
-            <p className="text-muted-foreground text-lg">
-              Join thousands of successful job seekers in Albania
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
-            {testimonials.map((testimonial, index) => (
-              <Card key={index} className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
-                <CardContent className="p-6">
-                  <div className="flex items-center gap-1 mb-4">
-                    {[...Array(5)].map((_, i) => (
-                      <Star key={i} className="h-4 w-4 fill-primary text-primary" />
-                    ))}
-                  </div>
-                  <p className="text-muted-foreground mb-6 italic leading-relaxed">
-                    "{testimonial.quote}"
-                  </p>
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-                      <span className="text-primary font-semibold text-sm">{testimonial.avatar}</span>
-                    </div>
-                    <div>
-                      <p className="font-semibold text-foreground">{testimonial.name}</p>
-                      <p className="text-sm text-muted-foreground">{testimonial.role}</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Bottom CTA */}
-      <section className="py-16 md:py-20 bg-gradient-hero">
-        <div className="container mx-auto px-4 text-center">
-          <div className="max-w-3xl mx-auto">
-            <Users className="h-16 w-16 text-white mx-auto mb-6" />
-            <h2 className="text-3xl md:text-5xl font-bold text-white mb-6">
-              Build Your Resume and Get Discovered by Employers
-            </h2>
-            <p className="text-xl text-white/90 mb-8 leading-relaxed">
-              Thousands of recruiters use Jobs.al's ATS to find candidates daily. Your perfect job is just one resume away.
-            </p>
-            <Button 
-              size="lg"
-              onClick={() => handleCTAClick('/resume-builder')}
-              className="bg-white text-primary hover:bg-white/90 shadow-2xl text-lg px-10 py-6 group"
-            >
-              <FileText className="mr-2 h-5 w-5" />
-              Start Now – It's Free!
-              <ArrowRight className="ml-2 h-5 w-5 group-hover:translate-x-1 transition-transform" />
-            </Button>
-            
-            <div className="mt-8 flex items-center justify-center gap-8 text-white/80">
-              <div className="flex items-center gap-2">
-                <Shield className="h-5 w-5" />
-                <span>100% Free</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle className="h-5 w-5" />
-                <span>No Credit Card</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Zap className="h-5 w-5" />
-                <span>5 Minutes Setup</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* FAQ Section */}
-      <section className="py-16 md:py-20 bg-background">
-        <div className="container mx-auto px-4">
-          <div className="max-w-3xl mx-auto">
-            <div className="text-center mb-12">
-              <MessageSquare className="h-12 w-12 text-primary mx-auto mb-4" />
-              <h2 className="text-3xl md:text-4xl font-bold mb-4 text-foreground">
-                Frequently Asked Questions
-              </h2>
-              <p className="text-muted-foreground text-lg">
-                Everything you need to know about our resume builder
-              </p>
-            </div>
-
-            <Accordion type="single" collapsible className="space-y-4">
-              {faqs.map((faq, index) => (
-                <AccordionItem key={index} value={`item-${index}`} className="border border-border rounded-lg px-6 bg-card shadow-sm">
-                  <AccordionTrigger className="text-left font-semibold text-foreground hover:text-primary">
-                    {faq.question}
-                  </AccordionTrigger>
-                  <AccordionContent className="text-muted-foreground leading-relaxed">
-                    {faq.answer}
-                  </AccordionContent>
-                </AccordionItem>
               ))}
-            </Accordion>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Related Blog Articles - SEO linking */}
-      <section className="py-12 bg-background">
-        <div className="container mx-auto px-4">
-          <div className="max-w-3xl mx-auto text-center">
-            <h2 className="text-2xl font-bold mb-4">Learn More About Resume Writing</h2>
-            <p className="text-muted-foreground mb-8">Check out our expert guides on the Jobs.al blog</p>
-            <Button variant="outline" onClick={() => navigate('/blog?category=Resume Tips')}>
-              View Resume Tips & Guides
-              <ArrowRight className="ml-2 h-4 w-4" />
-            </Button>
+        {/* Templates (real renders of the builder's templates) */}
+        <section id="templates" className="mx-auto max-w-[1240px] scroll-mt-20 px-4 py-16 min-[640px]:px-6 lg:px-8 lg:py-[88px]">
+          <div className="reveal mb-8 flex flex-wrap items-end justify-between gap-4">
+            <h2 className="m-0 font-display text-3xl tracking-[-1.2px] sm:text-[44px] sm:tracking-[-1.4px]">{L("Zgjidhni një model", "Choose a template")}</h2>
+            <Link to="/resume-templates" className="font-semibold text-brand-red hover:text-brand-dark">{L("Shiko modelet nga afër →", "See the templates up close →")}</Link>
           </div>
-        </div>
-      </section>
-    </div>
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {RESUME_TEMPLATES.map((t) => (
+              <Link key={t.slug} to={`/resume-builder?template=${t.slug}`} onClick={() => trackCta(`/resume-builder?template=${t.slug}`)} className="reveal group flex flex-col gap-2.5 text-ink">
+                <span className="block overflow-hidden rounded-2xl border border-border bg-white transition-shadow group-hover:shadow-[0_16px_40px_rgba(22,24,29,.10)]">
+                  <ResumeThumbnail slug={t.slug} data={{ ...SAMPLE_RESUME, cv_language: sq ? "sq" : "en" }} />
+                </span>
+                <strong className="text-base">
+                  {t.label}{" "}
+                  <span className="text-sm font-medium text-muted-foreground">· {t.atsSafe ? "ATS" : t.photo ? L("foto", "photo") : ""}</span>
+                </strong>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        {/* SEO copy */}
+        <section className="border-t border-border">
+          <div className="mx-auto flex max-w-[1240px] flex-wrap gap-12 px-4 py-16 min-[640px]:px-6 lg:px-8 lg:py-[88px]">
+            <h2 className="reveal m-0 flex-[1_1_300px] font-display text-3xl tracking-[-1.2px] sm:text-[40px]">{L("Si të shkruani një CV që funksionon në Shqipëri", "How to write a CV that works in Albania")}</h2>
+            <div className="reveal flex flex-[2_1_560px] flex-col gap-4 text-[17px] leading-[1.7] text-ink-soft">
+              <p className="m-0">{L("Punëdhënësit në Shqipëri e lexojnë një CV për pak sekonda. Vendosni në krye një përmbledhje të shkurtër, pastaj përvojën më të fundit me rezultate konkrete: numra, klientë, projekte.", "Employers in Albania skim a CV in seconds. Put a short summary at the top, then your most recent experience with concrete results: numbers, clients, projects.")}</p>
+              <p className="m-0">{L("Shumë kompani përdorin sisteme ATS për të filtruar aplikimet. Një model i thjeshtë, me tituj të qartë seksionesh, lexohet më mirë sesa një dizajn me shumë grafika.", "Many companies filter applications with ATS software. A simple layout with clear section headings reads better than a design full of graphics.")}</p>
+              <p className="m-0">
+                {L("Nëse aplikoni te kompani ndërkombëtare, përgatitni edhe një version në anglisht. Me krijuesin e jobs.al mund ta mbani CV-në në të dyja gjuhët, dhe pastaj të aplikoni për ", "If you apply to international companies, prepare an English version too. With the jobs.al builder you can keep your CV in both languages, then apply to ")}
+                <Link to="/jobs" className="font-semibold text-brand-red">{L("punët e hapura", "open jobs")}</Link>
+                {L(" te ", " at ")}
+                <Link to="/companies" className="font-semibold text-brand-red">{L("kompanitë që punësojnë", "companies hiring")}</Link>
+                {L(" në Shqipëri.", " in Albania.")}
+              </p>
+              <Link to={`/blog?category=${encodeURIComponent("Resume Tips")}`} className="font-semibold text-brand-red">{L("Më shumë këshilla për CV-në në blog →", "More CV tips on the blog →")}</Link>
+            </div>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section className="border-t border-border">
+          <div className="mx-auto flex max-w-[1240px] flex-wrap gap-12 px-4 py-16 min-[640px]:px-6 lg:px-8 lg:py-[88px]">
+            <h2 className="reveal m-0 flex-[1_1_300px] font-display text-3xl tracking-[-1.2px] sm:text-[40px]">{L("Pyetje", "Questions")}</h2>
+            <div className="reveal flex-[2_1_560px]">
+              {FAQS.map((f, i) => (
+                <details key={i} open={i === 0} className="border-t border-border py-5 last:border-b">
+                  <summary className="min-h-[28px] cursor-pointer text-lg font-semibold">{pick(f.q)}</summary>
+                  <p className="m-0 mt-3 text-base leading-relaxed text-ink-soft">{pick(f.a)}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* CTA */}
+        <section className="mx-auto max-w-[1240px] px-4 pb-16 min-[640px]:px-6 lg:px-8 lg:pb-24">
+          <div className="reveal flex flex-wrap items-center justify-between gap-8 rounded-[28px] bg-ink p-8 text-white sm:px-16 sm:py-14">
+            <div className="flex max-w-[620px] flex-col gap-2.5">
+              <h2 className="m-0 font-display text-3xl tracking-[-1.2px] sm:text-[40px]">{L("Krijojeni CV-në në pesë minuta.", "Build your CV in five minutes.")}</h2>
+              <p className="m-0 text-[17px] text-[#C9CBD0]">{L("Pastaj aplikoni për punët e hapura në Shqipëri.", "Then apply for open jobs in Albania.")}</p>
+            </div>
+            <Link to="/resume-builder" onClick={() => trackCta("/resume-builder")} className="flex h-14 items-center rounded-xl bg-brand-red px-[30px] text-[17px] font-bold text-white hover:bg-brand-dark">
+              {L("Krijo CV-në time", "Build my CV")}
+            </Link>
+          </div>
+        </section>
+      </div>
     </>
   );
-};
-
-export default ResumeBuilderLanding;
+}

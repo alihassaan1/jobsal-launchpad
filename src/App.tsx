@@ -50,7 +50,6 @@ import EmployerSubscription from "./pages/EmployerSubscription";
 import RecommendedJobs from "./pages/RecommendedJobs";
 import Pricing from "./pages/Pricing";
 import ResumeBuilderLanding from "./pages/ResumeBuilderLanding";
-import ResumeBuilderLandingAL from "./pages/ResumeBuilderLandingAL";
 import Blog from "./pages/Blog";
 import BlogPost from "./pages/BlogPost";
 import AdminBlog from "./pages/AdminBlog";
@@ -117,7 +116,7 @@ const publicRoutes = (P: string) => (
               <Route path={P + "/recommended-jobs"} element={<RecommendedJobs />} />
               <Route path={P + "/pricing"} element={<Pricing />} />
               <Route path={P + "/ai-resume-builder"} element={<ResumeBuilderLanding />} />
-              <Route path={P + "/resume-builder-al"} element={<ResumeBuilderLandingAL />} />
+              <Route path={P + "/resume-builder-al"} element={<Navigate to="/ai-resume-builder" replace />} />
               <Route path={P + "/blog"} element={<Blog />} />
               <Route path={P + "/blog/:slug"} element={<BlogPost />} />
               <Route path={P + "/companies"} element={<Companies />} />

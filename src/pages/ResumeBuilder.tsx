@@ -183,7 +183,7 @@ export default function ResumeBuilder() {
   const currentTemplate = getTemplate(selectedTemplate);
 
   useEffect(() => {
-    if (!authLoading && !user) navigate("/auth?redirect=/resume-builder", { replace: true });
+    if (!authLoading && !user) navigate(`/auth?redirect=${encodeURIComponent(`/resume-builder${window.location.search}`)}`, { replace: true });
   }, [authLoading, user, navigate]);
 
   useEffect(() => {
@@ -466,7 +466,12 @@ export default function ResumeBuilder() {
                 onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importCV(f); }}
               />
               {aiEnabled && (
-                <Button variant="outline" onClick={() => importInput.current?.click()} disabled={importing}>
+                <Button
+                  variant="outline"
+                  onClick={() => importInput.current?.click()}
+                  disabled={importing}
+                  className={searchParams.get("import") === "1" ? "animate-pulse ring-2 ring-brand-red ring-offset-2" : undefined}
+                >
                   {importing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
                   {importing ? T("Reading your CV...", "Duke lexuar CV-në...") : T("Import existing CV", "Importo CV ekzistuese")}
                 </Button>

@@ -5,6 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import Navigation from "@/components/Navigation";
 import ResumeThumbnail from "@/components/resume-templates/ResumeThumbnail";
 import { RESUME_TEMPLATES, SAMPLE_RESUME } from "@/components/resume-templates/registry";
 
@@ -36,6 +37,7 @@ export default function ResumeTemplates() {
         <meta property="og:title" content="Free Professional CV Templates | Jobs.al" />
         <meta property="og:description" content="Build a professional CV in minutes with AI help, then download it as a PDF." />
       </Helmet>
+      <Navigation />
       <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5">
         <div className="container mx-auto px-4 py-12">
           <div className="mb-12 text-center">
