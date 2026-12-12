@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Helmet } from "react-helmet";
 import Navigation from "@/components/Navigation";
-import Footer from "@/components/Footer";
 import { Search, CheckCircle, Star } from "lucide-react";
 import { Link } from "@/lib/router";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -239,7 +238,6 @@ const Companies = () => {
           </div>
         </section>
 
-        <Footer />
       </div>
     </>
   );

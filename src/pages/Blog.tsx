@@ -5,7 +5,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { Search, Eye, Loader2 } from "lucide-react";
 import { Helmet } from "react-helmet";
 import Navigation from "@/components/Navigation";
-import Footer from "@/components/Footer";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { cn } from "@/lib/utils";
 
@@ -242,7 +241,6 @@ const Blog = () => {
           </div>
         </section>
 
-        <Footer />
       </div>
     </>
   );

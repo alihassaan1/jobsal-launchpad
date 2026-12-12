@@ -11,7 +11,6 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { Helmet } from "react-helmet";
 import { JOB_CATEGORIES, ALBANIAN_CITIES } from "@/lib/i18n";
 import Navigation from "@/components/Navigation";
-import Footer from "@/components/Footer";
 
 const JOB_TYPES = [
   { value: "full_time", sq: "Me kohë të plotë", en: "Full-time" },
@@ -329,7 +328,6 @@ const Jobs = () => {
             )}
           </main>
         </div>
-        <Footer />
       </div>
     </>
   );

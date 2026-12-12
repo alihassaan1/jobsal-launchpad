@@ -5,7 +5,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import Navigation from "@/components/Navigation";
-import Footer from "@/components/Footer";
 
 export default function SubscribeConfirm() {
   const { search } = useLocation();
@@ -43,7 +42,6 @@ export default function SubscribeConfirm() {
           </Link>
         </div>
       </main>
-      <Footer />
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { Resend } from "https://esm.sh/resend@2.0.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { packageTemplates } from "./packageTemplates.ts";
 import { lifecycleTemplates } from "./templates.ts";
+import { adminEnglishTemplates, subscriberTemplates } from "./subscriberTemplates.ts";
 import { wrapEmail } from "../_shared/emailLayout.ts";
 import { requireAdmin, requireInternal } from "../_shared/auth.ts";
 import { sanitizeEmailData } from "../_shared/emailSecurity.ts";
@@ -15,12 +16,29 @@ const corsHeaders = {
 };
 
 // All templates share the branded layout in ../_shared/emailLayout.ts.
-function getEmailTemplate(templateSlug: string, data: Record<string, string>): { subject: string; html: string } {
+function getEmailTemplate(templateSlug: string, data: Record<string, string>, toAdmin: boolean): { subject: string; html: string } {
+  if (toAdmin) {
+    const english = adminEnglishTemplates(data)[templateSlug];
+    if (english) return english;
+  }
   const templates: Record<string, { subject: string; html: string }> = {
     ...lifecycleTemplates(data),
     ...packageTemplates(data, (c, preheader) => wrapEmail(c, { preheader })),
+    ...subscriberTemplates(toAdmin ? { ...data, language: "en" } : data),
   };
   return templates[templateSlug] || templates["welcome"];
+}
+
+// Alerts to site admins (and the info@ inbox) are sent in English.
+// deno-lint-ignore no-explicit-any
+async function isAdminRecipient(supabase: any, email: string): Promise<boolean> {
+  const address = email.trim().toLowerCase();
+  if (address === "info@jobs.al") return true;
+  const { data: profiles } = await supabase.from("profiles").select("id").ilike("email", address).limit(5);
+  const ids = (profiles || []).map((row: { id: string }) => row.id);
+  if (!ids.length) return false;
+  const { data: roles } = await supabase.from("user_roles").select("user_id").in("user_id", ids).eq("role", "admin").limit(1);
+  return !!roles?.length;
 }
 
 const EMAIL_RE = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/;
@@ -54,7 +72,17 @@ serve(async (req) => {
     }
 
     // Get email template
-    const template = getEmailTemplate(templateSlug, sanitizeEmailData(data));
+    const toAdmin = await isAdminRecipient(supabase, to).catch(() => false);
+    const template = getEmailTemplate(templateSlug, sanitizeEmailData(data), toAdmin);
+
+    // Job-alert emails carry a one-click unsubscribe header (RFC 8058).
+    const unsubscribeToken = String(data.unsubscribeToken ?? "").trim();
+    const headers = templateSlug === "weekly-job-alert" && /^[0-9a-f-]{36}$/i.test(unsubscribeToken)
+      ? {
+        "List-Unsubscribe": `<${supabaseUrl}/functions/v1/subscribe?action=unsubscribe&token=${unsubscribeToken}>, <mailto:info@jobs.al?subject=unsubscribe>`,
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      }
+      : undefined;
 
     // Send email via Resend
     // Employer replies to a new-applicant alert go straight to the candidate.
@@ -67,6 +95,7 @@ serve(async (req) => {
       subject: template.subject,
       html: template.html,
       ...(replyTo ? { reply_to: replyTo } : {}),
+      ...(headers ? { headers } : {}),
     });
 
     const didFail = !!emailResponse.error;

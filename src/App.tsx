@@ -106,6 +106,8 @@ const publicRoutes = (P: string) => (
               <Route path={P + "/employer/ads"} element={<EmployerAds />} />
               <Route path={P + "/employer/paypal"} element={<Navigate to="/employer/billing" replace />} />
               <Route path={P + "/post-job/:jobId/checkout"} element={<JobCheckout />} />
+              <Route path={P + "/subscribe/confirm"} element={<SubscribeConfirm />} />
+              <Route path={P + "/unsubscribe"} element={<Unsubscribe />} />
               <Route path={P + "/subscribe/:packageKey"} element={<SubscribePackage />} />
               <Route path={P + "/employer/ads/checkout"} element={<EmployerAdCheckout />} />
               <Route path={P + "/employer/billing"} element={<EmployerBilling />} />
@@ -174,8 +176,6 @@ const App = () => (
               <Route path="billing-settings" element={<AdminBillingSettings />} />
               <Route path="settings" element={<AdminSettings />} />
             </Route>
-            <Route path="/subscribe/confirm" element={<SubscribeConfirm />} />
-            <Route path="/unsubscribe" element={<Unsubscribe />} />
             {publicRoutes("")}
             {publicRoutes("/en")}
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

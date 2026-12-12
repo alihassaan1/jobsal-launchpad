@@ -8,7 +8,6 @@ import { Eye, Share2, Facebook, Linkedin } from "lucide-react";
 import { Helmet } from "react-helmet";
 import { toast } from "sonner";
 import Navigation from "@/components/Navigation";
-import Footer from "@/components/Footer";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 const formatCategory = (cat: string) => (cat || "").replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -399,7 +398,6 @@ const BlogPost = () => {
           </section>
         )}
 
-        <Footer />
       </div>
     </>
   );

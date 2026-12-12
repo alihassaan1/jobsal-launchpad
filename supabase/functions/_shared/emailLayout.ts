@@ -25,15 +25,18 @@ export interface WrapOptions {
   unsubscribeUrl?: string;
   banner?: EmailBanner;
   signOff?: boolean;
+  /** Chrome language (sign-off and footer). Defaults to Albanian. */
+  lang?: "sq" | "en";
 }
 
 const attr = (v: string) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
 export function wrapEmail(content: string, opts: WrapOptions = {}): string {
-  const { preheader = "", unsubscribeUrl = "https://jobs.al/settings", banner, signOff = true } = opts;
+  const { preheader = "", unsubscribeUrl = "https://jobs.al/settings", banner, signOff = true, lang = "sq" } = opts;
+  const en = lang === "en";
   const year = new Date().getFullYear();
-  return `<!doctype html><html lang="sq"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>Jobs.al</title></head>
+  return `<!doctype html><html lang="${en ? "en" : "sq"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>Jobs.al</title></head>
 <body style="margin:0;padding:0;background:#F5F5F5;font-family:${FONT};color:${INK};">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${attr(preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F5F5;padding:32px 12px;">
@@ -48,12 +51,12 @@ export function wrapEmail(content: string, opts: WrapOptions = {}): string {
 <tr><td style="background:#FFFFFF;padding:32px;border-radius:0 0 8px 8px;font-size:15px;line-height:1.6;font-family:${FONT};color:${INK};">
 ${content}
 ${banner ? bannerBlock(banner) : ""}
-${signOff ? `<p style="margin:28px 0 0;font-size:15px;line-height:1.6;color:${INK};">Me respekt,<br><b>Ekipi i Jobs.al</b></p>` : ""}
+${signOff ? `<p style="margin:28px 0 0;font-size:15px;line-height:1.6;color:${INK};">${en ? "Best regards,<br><b>The Jobs.al team</b>" : "Me respekt,<br><b>Ekipi i Jobs.al</b>"}</p>` : ""}
 </td></tr>
 <tr><td style="padding:22px 32px;font-size:12px;line-height:1.7;color:#8A8A8A;text-align:center;font-family:${FONT};">
-Jobs.al · portali i punësimit për Shqipërinë<br>
+Jobs.al · ${en ? "the job portal for Albania" : "portali i punësimit për Shqipërinë"}<br>
 <a href="mailto:info@jobs.al" style="color:#8A8A8A;">info@jobs.al</a> · <a href="https://jobs.al" style="color:#8A8A8A;">jobs.al</a> · <a href="https://facebook.com/jobs.al" style="color:#8A8A8A;">Facebook</a> · <a href="https://instagram.com/jobs.al" style="color:#8A8A8A;">Instagram</a> · <a href="https://linkedin.com/company/jobs-al" style="color:#8A8A8A;">LinkedIn</a><br>
-© ${year} Jobs.al · <a href="${attr(unsubscribeUrl)}" style="color:#8A8A8A;">Çregjistrohu nga emailet</a>
+© ${year} Jobs.al · <a href="${attr(unsubscribeUrl)}" style="color:#8A8A8A;">${en ? "Unsubscribe" : "Çregjistrohu nga emailet"}</a>
 </td></tr>
 </table></td></tr></table></body></html>`;
 }

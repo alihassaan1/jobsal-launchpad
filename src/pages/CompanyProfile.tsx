@@ -9,7 +9,6 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import Navigation from "@/components/Navigation";
-import Footer from "@/components/Footer";
 import { CheckCircle, Heart, Linkedin, Facebook, Instagram, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -207,7 +206,6 @@ const CompanyProfile = () => {
           <h2 className="font-display text-2xl font-bold">{L("Kompania nuk u gjet", "Company not found")}</h2>
           <Link to="/companies" className="flex h-11 items-center rounded-[10px] bg-ink px-5 font-semibold text-white">{L("Shfleto kompanitë", "Browse companies")}</Link>
         </div>
-        <Footer />
       </div>
     );
   }
@@ -515,7 +513,6 @@ const CompanyProfile = () => {
           </section>
         )}
 
-        <Footer />
       </div>
     </>
   );

@@ -34,11 +34,15 @@ Deno.serve(async (req) => {
 
   try {
     const reqUrl = new URL(req.url);
-    const action = reqUrl.searchParams.get("action") || (await req.clone().json().catch(() => ({})))?.action;
+    // The site pages send { action, token } as JSON; email links and the one-click
+    // List-Unsubscribe POST put them in the query string.
+    const body = req.method === "POST" ? await req.clone().json().catch(() => ({})) : {};
+    const action = reqUrl.searchParams.get("action") || body?.action;
 
     if (req.method === "GET" || action === "confirm" || action === "unsubscribe") {
-      const token = reqUrl.searchParams.get("token");
+      const token = reqUrl.searchParams.get("token") || (typeof body?.token === "string" ? body.token : null);
       if (!token) return json({ error: "Missing token" }, 400);
+      if (!/^[0-9a-f-]{36}$/i.test(token)) return json({ ok: true, found: false });
 
       if (action === "unsubscribe") {
         const { data, error } = await admin

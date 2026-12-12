@@ -1,4 +1,4 @@
-import { button, details, h1, link, p } from "../_shared/emailLayout.ts";
+import { button, details, h1, link, p, wrapEmail } from "../_shared/emailLayout.ts";
 // Bilingual (Albanian + English) employer package & payment emails.
 type D = Record<string, string>;
 type Wrap = (content: string, preheader?: string) => string;
@@ -119,9 +119,9 @@ export function packageTemplates(d: D, wrap: Wrap): Record<string, { subject: st
     },
     "admin-payment-notification": {
       subject: `New payment: ${d.amount || ""}, ${d.packageName || ""} (${d.companyName || d.email || ""})`,
-      html: wrap(h1("New payment received")
+      html: wrapEmail(h1("New payment received")
         + rows([["Customer", d.name], ["Email", d.email], ["Company", d.companyName], ["Item", d.packageName], ["Amount", d.amount], ["Order ID", d.orderId], ["Date", d.paymentDate]])
-        + button("Open admin", "https://jobs.al/admin/revenue")),
+        + button("Open admin", "https://jobs.al/admin/revenue"), { lang: "en", preheader: "A new payment was received on Jobs.al." }),
     },
   };
 }

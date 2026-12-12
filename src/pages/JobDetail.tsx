@@ -14,7 +14,6 @@ import { useEffect, useState } from "react";
 import ApplyToJobDialog from "@/components/ApplyToJobDialog";
 import { Helmet } from "react-helmet";
 import Navigation from "@/components/Navigation";
-import Footer from "@/components/Footer";
 import { toast } from "sonner";
 
 const AVATAR_PALETTE = [
@@ -70,6 +69,12 @@ const JobDetail = () => {
   useEffect(() => {
     if (job?.id) void trackPageView("job", job.id);
   }, [job?.id]);
+
+  // The mobile apply bar is fixed to the bottom, so leave room under the site footer.
+  useEffect(() => {
+    document.body.classList.add("pb-20", "sm:pb-0");
+    return () => document.body.classList.remove("pb-20", "sm:pb-0");
+  }, []);
 
   const { data: relatedJobs } = useQuery({
     queryKey: ["relatedJobs", job?.category, job?.location],
@@ -219,7 +224,7 @@ const JobDetail = () => {
         </script>
       </Helmet>
 
-      <div className="flex min-h-screen flex-col bg-background pb-20 sm:pb-0">
+      <div className="flex min-h-screen flex-col bg-background">
         <Navigation />
 
         <section className="border-b border-border bg-paper">
@@ -441,7 +446,6 @@ const JobDetail = () => {
           </section>
         )}
 
-        <Footer />
 
         {/* Mobile sticky apply bar */}
         <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-3 border-t border-border bg-white p-3 shadow-[0_-8px_24px_rgba(22,24,29,.08)] sm:hidden">
