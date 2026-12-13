@@ -94,12 +94,14 @@ const JobDetail = () => {
     },
   });
 
-  const canSeeStats = !!user && (userRole === "admin" || job?.posted_by === user.id);
+  // Views and applications are private: admins, and employers of the company that posted the job.
+  // The jobs table's own access rules return the row only to them, so other employers see nothing.
+  const canSeeStats = !!user && (userRole === "admin" || userRole === "employer" || job?.posted_by === user.id);
   const { data: jobStats } = useQuery({
     queryKey: ["jobStats", job?.id, user?.id],
     enabled: !!job?.id && canSeeStats,
     queryFn: async () => {
-      const { data, error } = await supabase.from("jobs").select("views_count, applications_count").eq("id", job!.id).single();
+      const { data, error } = await supabase.from("jobs").select("views_count, applications_count").eq("id", job!.id).maybeSingle();
       if (error) throw error;
       return data;
     },
@@ -313,7 +315,7 @@ const JobDetail = () => {
               </section>
             )}
 
-            {canSeeStats && (
+            {canSeeStats && jobStats && (
               <section className="reveal flex items-center justify-around rounded-2xl border border-border py-4 text-center">
                 <div>
                   <div className="text-2xl font-bold text-brand-red">{jobStats?.views_count ?? 0}</div>
