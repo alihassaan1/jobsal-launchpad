@@ -1,4 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Link } from "@/lib/router";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { AdminPage, PageHeader, StatGrid, StatCard, Card, Tabs, FilterBar, Tag, Empty, th, td, tableCls, theadCls, trCls, inputCls, btn, btnPrimary, btnSm, type Tone } from "@/components/admin/ui";
+import { cn } from "@/lib/utils";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -17,8 +22,13 @@ import { downloadInvoicePdf } from "@/lib/invoiceDownload";
 import { 
   FileText, Search, Download, Plus, Eye, Send, 
   RefreshCcw, Ban, DollarSign, Calendar, Building,
-  FileSpreadsheet, MoreHorizontal, Mail
+  FileSpreadsheet, MoreHorizontal, Mail, X, Settings2
 } from "lucide-react";
+
+type InvView = "all" | "unpaid" | "paid" | "void" | "draft";
+const eurC = (c: number) => `€${((c || 0) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const STATUS_LABEL: Record<string, string> = { draft: "Draft", pending: "Unpaid", sent: "Sent", paid: "Paid", partially_paid: "Part paid", overdue: "Overdue", cancelled: "Cancelled", refunded: "Refunded", void: "Void" };
+const STATUS_TONE: Record<string, Tone> = { draft: "gray", pending: "amber", sent: "blue", paid: "green", partially_paid: "amber", overdue: "red", cancelled: "gray", refunded: "gray", void: "gray" };
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -88,7 +98,10 @@ const safeFormat = (value: string | Date | null | undefined, fmt: string) => {
 
 export default function AdminInvoices() {
   const queryClient = useQueryClient();
-  const [searchQuery, setSearchQuery] = useState(() => new URLSearchParams(window.location.search).get("q") || "");
+  const [params, setParams] = useSearchParams();
+  const [searchQuery, setSearchQuery] = useState(() => params.get("q") || "");
+  const [view, setView] = useState<InvView>("all");
+  useEffect(() => { const q = params.get("q"); if (q !== null) { setSearchQuery(q); setView("all"); } }, [params]);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -336,6 +349,17 @@ export default function AdminInvoices() {
     );
   });
 
+  const UNPAID = ["pending", "sent", "overdue", "partially_paid"];
+  const unpaidList = (invoices || []).filter((i) => UNPAID.includes(i.status));
+  const overdueList = unpaidList.filter((i) => i.status === "overdue" || (i.due_date && Date.parse(i.due_date) < Date.now()));
+  const voidList = (invoices || []).filter((i) => ["void", "cancelled"].includes(i.status));
+  const paidYear = (invoices || []).filter((i) => i.status === "paid" && new Date(i.paid_date || i.issue_date).getFullYear() === new Date().getFullYear());
+  const unpaidCents = unpaidList.reduce((s, i) => s + (i.amount_due || 0), 0);
+  const overdueCents = overdueList.reduce((s, i) => s + (i.amount_due || 0), 0);
+  const paidYearCents = paidYear.reduce((s, i) => s + (i.total || 0), 0);
+  const shownInvoices = (filteredInvoices || []).filter((i) =>
+    view === "all" ? true : view === "unpaid" ? UNPAID.includes(i.status) : view === "void" ? ["void", "cancelled"].includes(i.status) : i.status === view);
+
   const addItem = () => {
     setNewInvoice(prev => ({
       ...prev,
@@ -359,23 +383,12 @@ export default function AdminInvoices() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold">Invoice Management</h1>
-          <p className="text-muted-foreground">Manage invoices, track payments, and send reminders</p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={exportToCSV}>
-            <FileSpreadsheet className="h-4 w-4 mr-2" />
-            Export CSV
-          </Button>
+    <AdminPage>
+      <PageHeader title="Invoices" sub="Every invoice jobs.al has issued. Invoices are never deleted; voiding keeps the number." actions={<>
+          <button type="button" className={btn} onClick={exportToCSV}><Download className="h-4 w-4" />Export CSV</button>
           <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
             <DialogTrigger asChild>
-              <Button>
-                <Plus className="h-4 w-4 mr-2" />
-                New Invoice
-              </Button>
+              <button type="button" className={btnPrimary}><Plus className="h-4 w-4" />New invoice</button>
             </DialogTrigger>
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
@@ -481,216 +494,88 @@ export default function AdminInvoices() {
               </div>
             </DialogContent>
           </Dialog>
-        </div>
-      </div>
+      </>} />
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        <Card>
-          <CardContent className="pt-4">
-            <div className="flex items-center gap-2">
-              <FileText className="h-4 w-4 text-muted-foreground" />
-              <span className="text-sm text-muted-foreground">Total</span>
-            </div>
-            <p className="text-2xl font-bold">{stats?.total || 0}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-4">
-            <div className="flex items-center gap-2">
-              <DollarSign className="h-4 w-4 text-green-500" />
-              <span className="text-sm text-muted-foreground">Paid</span>
-            </div>
-            <p className="text-2xl font-bold text-green-600">{stats?.paid || 0}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-4">
-            <div className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-yellow-500" />
-              <span className="text-sm text-muted-foreground">Pending</span>
-            </div>
-            <p className="text-2xl font-bold text-yellow-600">{stats?.pending || 0}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-4">
-            <div className="flex items-center gap-2">
-              <RefreshCcw className="h-4 w-4 text-red-500" />
-              <span className="text-sm text-muted-foreground">Overdue</span>
-            </div>
-            <p className="text-2xl font-bold text-red-600">{stats?.overdue || 0}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-4">
-            <div className="flex items-center gap-2">
-              <DollarSign className="h-4 w-4 text-primary" />
-              <span className="text-sm text-muted-foreground">Revenue</span>
-            </div>
-            <p className="text-2xl font-bold">€{((stats?.totalRevenue || 0) / 100).toFixed(0)}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-4">
-            <div className="flex items-center gap-2">
-              <Building className="h-4 w-4 text-orange-500" />
-              <span className="text-sm text-muted-foreground">Outstanding</span>
-            </div>
-            <p className="text-2xl font-bold text-orange-600">€{((stats?.outstanding || 0) / 100).toFixed(0)}</p>
-          </CardContent>
-        </Card>
-      </div>
+      <StatGrid>
+        <StatCard label="Unpaid" value={eurC(unpaidCents)} hint={unpaidList.length ? `${unpaidList.length} invoice${unpaidList.length === 1 ? "" : "s"} waiting` : "no invoices waiting"} active={view === "unpaid"} onClick={() => setView("unpaid")} />
+        <StatCard label="Overdue" value={eurC(overdueCents)} hint={overdueList.length ? `${overdueList.length} past the due date` : "nothing late"} onClick={() => setView("unpaid")} />
+        <StatCard label="Paid this year" value={eurC(paidYearCents)} hint={`${paidYear.length} invoice${paidYear.length === 1 ? "" : "s"}`} active={view === "paid"} onClick={() => setView("paid")} />
+        <StatCard label="Void or cancelled" value={voidList.length} hint="numbers kept" active={view === "void"} onClick={() => setView("void")} />
+      </StatGrid>
 
-      {/* Filters */}
       <Card>
-        <CardContent className="pt-4">
-          <div className="flex flex-col sm:flex-row gap-4">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search invoices..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10"
-              />
-            </div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-[180px]">
-                <SelectValue placeholder="Filter by status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="draft">Draft</SelectItem>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="sent">Sent</SelectItem>
-                <SelectItem value="paid">Paid</SelectItem>
-                <SelectItem value="partially_paid">Partially Paid</SelectItem>
-                <SelectItem value="overdue">Overdue</SelectItem>
-                <SelectItem value="cancelled">Cancelled</SelectItem>
-                <SelectItem value="refunded">Refunded</SelectItem>
-                <SelectItem value="void">Void</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Invoices Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Invoices</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <p className="text-center py-8 text-muted-foreground">Loading invoices...</p>
-          ) : filteredInvoices?.length === 0 ? (
-            <p className="text-center py-8 text-muted-foreground">No invoices found</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Invoice #</TableHead>
-                  <TableHead>Customer</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Issue Date</TableHead>
-                  <TableHead>Due Date</TableHead>
-                  <TableHead className="text-right">Total</TableHead>
-                  <TableHead className="text-right">Outstanding</TableHead>
-                  <TableHead></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredInvoices?.map((invoice) => (
-                  <TableRow key={invoice.id}>
-                    <TableCell className="font-mono">{invoice.invoice_number}</TableCell>
-                    <TableCell>
-                      <div>
-                        <p className="font-medium">{invoice.billing_name || invoice.companies?.name || "N/A"}</p>
-                        <p className="text-sm text-muted-foreground">{invoice.billing_email}</p>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge className={statusColors[invoice.status]}>
-                        {invoice.status.replace("_", " ")}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{safeFormat((invoice.issue_date), "MMM d, yyyy")}</TableCell>
-                    <TableCell>
-                      {invoice.due_date ? safeFormat((invoice.due_date), "MMM d, yyyy") : "-"}
-                    </TableCell>
-                    <TableCell className="text-right font-medium">
-                      €{(invoice.total / 100).toFixed(2)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {invoice.amount_due > 0 ? (
-                        <span className="text-orange-600">€{(invoice.amount_due / 100).toFixed(2)}</span>
-                      ) : (
-                        <span className="text-green-600">€0.00</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
+        <Tabs<InvView> value={view} onChange={setView} tabs={[
+          { key: "all", label: "All", count: (invoices || []).length }, { key: "unpaid", label: "Unpaid", count: unpaidList.length },
+          { key: "paid", label: "Paid", count: (invoices || []).filter((i) => i.status === "paid").length },
+          { key: "void", label: "Void or cancelled", count: voidList.length }, { key: "draft", label: "Drafts", count: (invoices || []).filter((i) => i.status === "draft").length },
+        ]} />
+        <FilterBar>
+          <label className={cn(inputCls, "flex flex-[1_1_260px] items-center gap-2")}>
+            <Search className="h-4 w-4 text-muted-foreground" />
+            <input value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); if (params.get("q")) setParams({}, { replace: true }); }} placeholder="Search invoice number, customer or email" className="h-full min-w-0 flex-1 bg-transparent outline-none" />
+            {searchQuery && <button type="button" aria-label="Clear" onClick={() => { setSearchQuery(""); setParams({}, { replace: true }); }}><X className="h-4 w-4 text-muted-foreground" /></button>}
+          </label>
+          <Link to="/admin/settings?section=billing" className={btnSm}><Settings2 className="h-3.5 w-3.5" />Billing details</Link>
+        </FilterBar>
+        {isLoading ? <p className="p-6 text-sm text-muted-foreground">Loading invoices…</p> : shownInvoices.length === 0 ? <Empty title="No invoices here">Try another tab or search.</Empty> : (
+          <div className="overflow-x-auto">
+            <table className={tableCls}>
+              <thead className={theadCls}><tr>
+                <th className={th}>Invoice</th><th className={th}>Customer</th><th className={cn(th, "hidden sm:table-cell")}>Issued</th><th className={cn(th, "hidden md:table-cell")}>Due</th>
+                <th className={th}>Total</th><th className={cn(th, "hidden md:table-cell")}>Still owed</th><th className={th}>Status</th><th className={th} />
+              </tr></thead>
+              <tbody>
+                {shownInvoices.map((invoice) => (
+                  <tr key={invoice.id} className={cn(trCls, "cursor-pointer")} onClick={(e) => { if ((e.target as HTMLElement).closest("button,a,[role=menu]")) return; openInvoice(invoice); }}>
+                    <td className={cn(td, "whitespace-nowrap font-semibold")}>{invoice.invoice_number}</td>
+                    <td className={td}><strong className="block max-w-[220px] truncate">{invoice.billing_name || invoice.companies?.name || "No name"}</strong><span className="block max-w-[220px] truncate text-[13px] text-muted-foreground">{invoice.billing_email}</span></td>
+                    <td className={cn(td, "hidden whitespace-nowrap text-muted-foreground sm:table-cell")}>{safeFormat(invoice.issue_date, "d MMM yyyy")}</td>
+                    <td className={cn(td, "hidden whitespace-nowrap text-muted-foreground md:table-cell")}>{invoice.due_date ? safeFormat(invoice.due_date, "d MMM yyyy") : "·"}</td>
+                    <td className={cn(td, "whitespace-nowrap font-semibold")}>{eurC(invoice.total)}</td>
+                    <td className={cn(td, "hidden whitespace-nowrap md:table-cell")}>{invoice.amount_due > 0 && !["void", "cancelled"].includes(invoice.status) ? <span className="font-semibold text-[#8A5300]">{eurC(invoice.amount_due)}</span> : eurC(0)}</td>
+                    <td className={td}><Tag tone={STATUS_TONE[invoice.status] || "gray"}>{STATUS_LABEL[invoice.status] || invoice.status}</Tag></td>
+                    <td className={cn(td, "text-right")}>
                       <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon">
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => openInvoice(invoice)}>
-                            <Eye className="h-4 w-4 mr-2" />
-                            View Details
-                          </DropdownMenuItem>
-                          {invoice.billing_email && invoice.status === "draft" && (
-                            <DropdownMenuItem onClick={() => sendInvoiceMutation.mutate(invoice)}>
-                              <Send className="h-4 w-4 mr-2" />
-                              Send Invoice
-                            </DropdownMenuItem>
-                          )}
-                          {invoice.billing_email && ["sent", "overdue"].includes(invoice.status) && (
-                            <DropdownMenuItem onClick={() => sendInvoiceMutation.mutate(invoice)}>
-                              <Mail className="h-4 w-4 mr-2" />
-                              Send Reminder
-                            </DropdownMenuItem>
-                          )}
-                          {["pending", "sent", "overdue", "partially_paid"].includes(invoice.status) && (
-                            <DropdownMenuItem onClick={() => {
-                              setSelectedInvoice(invoice);
-                              updateStatusMutation.mutate({ id: invoice.id, status: "paid", paid_date: new Date().toISOString() });
-                            }}>
-                              <DollarSign className="h-4 w-4 mr-2" />
-                              Mark as Paid
-                            </DropdownMenuItem>
-                          )}
-                          {invoice.status !== "void" && invoice.status !== "paid" && (
-                            <DropdownMenuItem 
-                              onClick={() => updateStatusMutation.mutate({ id: invoice.id, status: "void" })}
-                              className="text-destructive"
-                            >
-                              <Ban className="h-4 w-4 mr-2" />
-                              Void Invoice
-                            </DropdownMenuItem>
-                          )}
+                        <DropdownMenuTrigger aria-label="More" className="inline-flex h-8 w-8 items-center justify-center rounded-lg hover:bg-[#F1EFEB]"><MoreHorizontal className="h-4 w-4" /></DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-52">
+                          <DropdownMenuItem onClick={() => openInvoice(invoice)}><Eye className="mr-2 h-4 w-4" />Open</DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => downloadInvoicePdf(invoice.id)}><Download className="mr-2 h-4 w-4" />Download PDF</DropdownMenuItem>
+                          {invoice.billing_email && invoice.status === "draft" && <DropdownMenuItem onClick={() => sendInvoiceMutation.mutate(invoice)}><Send className="mr-2 h-4 w-4" />Send to client</DropdownMenuItem>}
+                          {invoice.billing_email && ["sent", "overdue"].includes(invoice.status) && <DropdownMenuItem onClick={() => sendInvoiceMutation.mutate(invoice)}><Mail className="mr-2 h-4 w-4" />Send a reminder</DropdownMenuItem>}
+                          {["pending", "sent", "overdue", "partially_paid"].includes(invoice.status) && <DropdownMenuItem onClick={() => { setSelectedInvoice(invoice); updateStatusMutation.mutate({ id: invoice.id, status: "paid", paid_date: new Date().toISOString() }); }}><DollarSign className="mr-2 h-4 w-4" />Mark as paid</DropdownMenuItem>}
+                          {invoice.status !== "void" && invoice.status !== "paid" && <DropdownMenuItem onClick={() => updateStatusMutation.mutate({ id: invoice.id, status: "void" })} className="text-brand-red"><Ban className="mr-2 h-4 w-4" />Void</DropdownMenuItem>}
                         </DropdownMenuContent>
                       </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
+                    </td>
+                  </tr>
                 ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
 
       {/* View Invoice Dialog */}
-      <Dialog open={isViewOpen} onOpenChange={setIsViewOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Invoice {selectedInvoice?.invoice_number}</DialogTitle>
-          </DialogHeader>
+      <Sheet open={isViewOpen} onOpenChange={setIsViewOpen}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-[620px]">
+          <SheetHeader className="text-left">
+            <span className="text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">Invoice</span>
+            <SheetTitle className="font-display text-2xl font-bold">{selectedInvoice?.invoice_number}</SheetTitle>
+            {selectedInvoice && <div><Tag tone={STATUS_TONE[selectedInvoice.status] || "gray"}>{STATUS_LABEL[selectedInvoice.status] || selectedInvoice.status}</Tag></div>}
+          </SheetHeader>
           {selectedInvoice && (
-            <div className="space-y-4">
-              <div className="flex justify-between gap-4">
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button type="button" className={btnSm} onClick={() => downloadInvoicePdf(selectedInvoice.id)}><Download className="h-3.5 w-3.5" />Download PDF</button>
+              {selectedInvoice.billing_email && ["draft", "sent", "overdue", "pending"].includes(selectedInvoice.status)
+                ? <button type="button" className={btnSm} onClick={() => sendInvoiceMutation.mutate(selectedInvoice)}><Send className="h-3.5 w-3.5" />{selectedInvoice.status === "draft" ? "Send to client" : "Send a reminder"}</button>
+                : <span />}
+              {["pending", "sent", "overdue", "partially_paid"].includes(selectedInvoice.status) && <button type="button" className={btnSm} onClick={() => updateStatusMutation.mutate({ id: selectedInvoice.id, status: "paid", paid_date: new Date().toISOString() })}><DollarSign className="h-3.5 w-3.5" />Mark as paid</button>}
+              {!["void", "paid"].includes(selectedInvoice.status) && <button type="button" className={cn(btnSm, "text-[#A8141F]")} onClick={() => updateStatusMutation.mutate({ id: selectedInvoice.id, status: "void" })}><Ban className="h-3.5 w-3.5" />Void</button>}
+            </div>
+          )}
+          {selectedInvoice && (
+            <div className="mt-5 space-y-4 rounded-xl border border-border p-5 shadow-[0_10px_30px_-18px_rgba(22,24,29,.3)]">
+              <div className="flex flex-wrap justify-between gap-4">
                 <div className="text-sm">
                   <p className="text-xs uppercase text-muted-foreground mb-1">From</p>
                   <p className="font-medium">{INVOICE_SELLER.name}</p>
@@ -786,19 +671,10 @@ export default function AdminInvoices() {
                 </div>
               </div>
 
-              <div className="flex gap-2 justify-end">
-                <Button variant="outline" onClick={() => setIsViewOpen(false)}>
-                  Close
-                </Button>
-                <Button variant="outline" onClick={() => downloadInvoicePdf(selectedInvoice.id)}>
-                  <Download className="h-4 w-4 mr-2" />
-                  Download PDF
-                </Button>
-              </div>
             </div>
           )}
-        </DialogContent>
-      </Dialog>
-    </div>
+        </SheetContent>
+      </Sheet>
+    </AdminPage>
   );
 }

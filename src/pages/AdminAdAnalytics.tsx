@@ -157,8 +157,8 @@ const AdminAdAnalytics = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Ad Analytics</h1>
-          <p className="text-muted-foreground">Track ad performance, engagement, and ROI</p>
+          <h2 className="font-display text-xl font-bold text-ink">Performance</h2>
+          <p className="text-sm text-muted-foreground">Views, clicks and click rate for banners and paid promotions.</p>
         </div>
         <div className="flex items-center gap-2">
           <Select value={dateRange} onValueChange={(v) => setDateRange(v as DateRange)}>

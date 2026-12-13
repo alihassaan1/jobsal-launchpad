@@ -17,6 +17,7 @@ import {
   Loader2, Sparkles, Download, Save, Palette, Trash2, Plus, Upload, X, ImagePlus, ChevronUp, ChevronDown,
 } from "lucide-react";
 import TemplateSelector from "@/components/TemplateSelector";
+import { useEnabledTemplates } from "@/hooks/useResumeAISettings";
 import { renderResumeTemplate, resolveTemplateSlug, getTemplate, DEFAULT_TEMPLATE } from "@/components/resume-templates/registry";
 import type { ResumeTemplateData, ResumeExperience, CvLanguage } from "@/components/resume-templates/types";
 import { printResume } from "@/lib/printResume";
@@ -170,6 +171,11 @@ export default function ResumeBuilder() {
   const [resumeData, setResumeData] = useState<ResumeData>(() => normalize(null, sq ? "sq" : "en"));
   const [aiLoadingKey, setAiLoadingKey] = useState<string | null>(null);
   const [selectedTemplate, setSelectedTemplate] = useState(DEFAULT_TEMPLATE);
+  const { templates: enabledTemplates, isOff: templateOff } = useEnabledTemplates();
+  // New CVs never start on a template the admin switched off.
+  useEffect(() => {
+    if (!resumeId && templateOff(selectedTemplate) && enabledTemplates[0]) setSelectedTemplate(enabledTemplates[0].slug);
+  }, [resumeId, selectedTemplate, enabledTemplates, templateOff]);
   const [templateSelectorOpen, setTemplateSelectorOpen] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const [exporting, setExporting] = useState(false);

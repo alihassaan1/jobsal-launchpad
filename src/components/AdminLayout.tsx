@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   LayoutDashboard, BarChart3, Users, Building2, Briefcase, ClipboardList, DollarSign, Package, FileText,
-  Megaphone, PenLine, Mail, Bot, Settings, LogOut, ExternalLink, Menu, ChevronDown, Store, Wallet, TrendingUp, SlidersHorizontal,
+  Megaphone, PenLine, Mail, Settings, LogOut, ExternalLink, Menu, ChevronDown, Store, Wallet, TrendingUp, SlidersHorizontal,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -37,27 +37,11 @@ const NAV: NavGroup[] = [
     { title: "Payments", url: "/admin/revenue", icon: DollarSign },
     { title: "Packages & offers", url: "/admin/subscriptions", icon: Package },
     { title: "Invoices", url: "/admin/invoices", icon: FileText },
-    { title: "Ads & banners", url: "/admin/banners", icon: Megaphone, sub: [
-      { title: "Banners", url: "/admin/banners" },
-      { title: "Ad products", url: "/admin/ads" },
-      { title: "Ad analytics", url: "/admin/ad-analytics" },
-      { title: "Promo codes", url: "/admin/promo-codes" },
-    ] },
+    { title: "Ads & banners", url: "/admin/banners", icon: Megaphone },
   ] },
   { label: "Growth", icon: TrendingUp, items: [
-    { title: "Blog", url: "/admin/blog", icon: PenLine, sub: [
-      { title: "All posts", url: "/admin/blog" },
-      { title: "Content generator", url: "/admin/content-generator" },
-    ] },
-    { title: "Emails & outreach", url: "/admin/emails", icon: Mail, sub: [
-      { title: "Email campaigns", url: "/admin/emails" },
-      { title: "Outreach agent", url: "/admin/marketing-agent" },
-    ] },
-    { title: "AI tools", url: "/admin/ai-agent", icon: Bot, sub: [
-      { title: "AI agent", url: "/admin/ai-agent" },
-      { title: "API logs", url: "/admin/ai-agent/logs" },
-      { title: "AI analytics", url: "/admin/ai-agent/analytics" },
-    ] },
+    { title: "Blog", url: "/admin/blog", icon: PenLine },
+    { title: "Emails", url: "/admin/emails", icon: Mail },
   ] },
   { label: "System", icon: SlidersHorizontal, items: [
     { title: "Settings", url: "/admin/settings", icon: Settings },

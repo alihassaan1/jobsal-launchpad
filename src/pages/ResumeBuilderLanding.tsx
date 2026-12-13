@@ -6,6 +6,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import Navigation from "@/components/Navigation";
 import ResumeThumbnail from "@/components/resume-templates/ResumeThumbnail";
 import { RESUME_TEMPLATES, SAMPLE_RESUME } from "@/components/resume-templates/registry";
+import { useEnabledTemplates } from "@/hooks/useResumeAISettings";
 
 const Tick = () => (
   <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F8A4C" strokeWidth="2.4" className="shrink-0">
@@ -66,6 +67,7 @@ const FAQS = [
 ];
 
 export default function ResumeBuilderLanding() {
+  const { templates: enabledTemplates } = useEnabledTemplates();
   const { language, L } = useLanguage();
   const sq = language === "sq";
   const pick = (pair: string[]) => (sq ? pair[0] : pair[1]);
@@ -243,7 +245,7 @@ export default function ResumeBuilderLanding() {
             <Link to="/resume-templates" className="font-semibold text-brand-red hover:text-brand-dark">{L("Shiko modelet nga afër →", "See the templates up close →")}</Link>
           </div>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {RESUME_TEMPLATES.map((t) => (
+            {enabledTemplates.map((t) => (
               <Link key={t.slug} to={`/resume-builder?template=${t.slug}`} onClick={() => trackCta(`/resume-builder?template=${t.slug}`)} className="reveal group flex flex-col gap-2.5 text-ink">
                 <span className="block overflow-hidden rounded-2xl border border-border bg-white transition-shadow group-hover:shadow-[0_16px_40px_rgba(22,24,29,.10)]">
                   <ResumeThumbnail slug={t.slug} data={{ ...SAMPLE_RESUME, cv_language: sq ? "sq" : "en" }} />

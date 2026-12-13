@@ -15,11 +15,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { RESUME_TEMPLATES } from "@/components/resume-templates/registry";
+import { RESUME_TEMPLATES, SAMPLE_RESUME } from "@/components/resume-templates/registry";
+import ResumeThumbnail from "@/components/resume-templates/ResumeThumbnail";
 import { Loader2, Sparkles, Palette, FileText } from "lucide-react";
 import {
   useResumeAISettings,
   RESUME_AI_DEFAULTS,
+  TEMPLATES_OFF_KEY,
   type ResumeAISettings,
 } from "@/hooks/useResumeAISettings";
 
@@ -104,10 +106,19 @@ export default function AdminResumeBuilder() {
         total: total.count || 0,
         uploaded: uploaded.count || 0,
         built: (total.count || 0) - (uploaded.count || 0),
-        templates: RESUME_TEMPLATES.length,
       };
     },
   });
+
+  const offSlugs = String(draft[TEMPLATES_OFF_KEY] ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  const toggleTemplate = (slug: string, on: boolean) => {
+    const next = on ? offSlugs.filter((x) => x !== slug) : [...new Set([...offSlugs, slug])];
+    if (next.length >= RESUME_TEMPLATES.length) {
+      toast.error("Keep at least one template switched on");
+      return;
+    }
+    saveSetting(TEMPLATES_OFF_KEY, next.join(","));
+  };
 
   const saveSetting = async (key: string, value: string) => {
     setSaving(key);
@@ -175,17 +186,44 @@ export default function AdminResumeBuilder() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Active templates</CardDescription>
-            <CardTitle className="text-2xl">{resumeStats?.templates ?? "—"}</CardTitle>
+            <CardTitle className="text-2xl">{RESUME_TEMPLATES.length - offSlugs.length} of {RESUME_TEMPLATES.length}</CardTitle>
           </CardHeader>
-          <CardContent>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/admin/templates">
-                <Palette className="mr-2 h-4 w-4" /> Manage templates
-              </Link>
-            </Button>
-          </CardContent>
+          <CardContent className="text-sm text-muted-foreground">switch them below</CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Palette className="h-5 w-5" /> Templates
+          </CardTitle>
+          <CardDescription>
+            Switched-off templates are hidden on the templates page and in the builder for new CVs. CVs that already use one keep it.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {RESUME_TEMPLATES.map((t) => {
+            const on = !offSlugs.includes(t.slug);
+            return (
+              <div key={t.slug} className={`overflow-hidden rounded-2xl border border-border bg-white ${on ? "" : "opacity-60"}`}>
+                <div className="border-b border-border bg-[#F1EFEB] p-3">
+                  <div className="overflow-hidden rounded-lg bg-white shadow-sm"><ResumeThumbnail slug={t.slug} data={{ ...SAMPLE_RESUME, cv_language: "en" } as any} /></div>
+                </div>
+                <div className="flex items-center justify-between gap-3 p-3">
+                  <div className="min-w-0">
+                    <strong className="block text-sm text-ink">{t.label}</strong>
+                    <span className="text-xs text-muted-foreground">{[t.atsSafe && "ATS-friendly", t.photo && "Photo"].filter(Boolean).join(" · ") || "Classic"}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {saving === TEMPLATES_OFF_KEY && <Loader2 className="h-4 w-4 animate-spin" />}
+                    <Switch checked={on} disabled={saving === TEMPLATES_OFF_KEY} onCheckedChange={(c) => toggleTemplate(t.slug, c)} aria-label={`${t.label} template`} />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

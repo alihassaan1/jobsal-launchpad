@@ -80,7 +80,7 @@ function Preview({ form }: { form: Form }) {
   );
 }
 
-export default function AdminBanners() {
+export default function AdminBanners({ embedded = false }: { embedded?: boolean }) {
   const qc = useQueryClient();
   const [filter, setFilter] = useState<"all" | BannerPlacement>("all");
   const [open, setOpen] = useState(false);
@@ -184,10 +184,13 @@ export default function AdminBanners() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+        {!embedded ? <div>
           <h1 className="text-3xl font-bold">Banners</h1>
           <p className="text-muted-foreground">Image banners with a link, or affiliate widget code, shown across jobs.al.</p>
-        </div>
+        </div> : <div>
+          <h2 className="font-display text-xl font-bold text-ink">Banner spaces</h2>
+          <p className="text-sm text-muted-foreground">Each space shows one banner at a time. The live banner with the highest priority wins; equal priorities take turns.</p>
+        </div>}
         <Button onClick={openNew}><Plus className="mr-2 h-4 w-4" /> Add banner</Button>
       </div>
 

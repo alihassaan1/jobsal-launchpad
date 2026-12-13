@@ -2,19 +2,13 @@ import { useState, useEffect, useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "@/lib/router";
 import { supabase } from "@/integrations/supabase/client";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { useSearchParams } from "react-router-dom";
 import { Switch } from "@/components/ui/switch";
-import { Plus, Pencil, Trash2, Eye, Calendar, Loader2, RefreshCw, ArrowUpDown, ArrowUp, ArrowDown, AlertTriangle } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Plus, Pencil, Trash2, Eye, Loader2, ArrowUpDown, ArrowUp, ArrowDown, AlertTriangle, Search, MoreHorizontal } from "lucide-react";
+import { AdminPage, PageHeader, StatGrid, StatCard, Card, Tabs, FilterBar, Tag, Empty, th, td, tableCls, theadCls, trCls, inputCls, btnPrimary, btnSm } from "@/components/admin/ui";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { CreatePostDialog } from "@/components/CreatePostDialog";
 import { EditPostDialog } from "@/components/EditPostDialog";
@@ -96,7 +90,7 @@ const AdminBlog = () => {
   };
 
   useEffect(() => {
-    const allowedRoles = ['admin', 'editor'];
+    const allowedRoles = ['admin'];
     if (!userRole || !allowedRoles.includes(userRole)) {
       navigate('/');
       toast.error("Access denied");
@@ -178,177 +172,97 @@ const AdminBlog = () => {
     });
   };
 
-  const runScheduledGenerator = async () => {
-    toast.info("Starting content generation...");
-    try {
-      const { data, error } = await supabase.functions.invoke('generate-seo-content', { body: { action: 'generate_blog', topic: 'Career opportunities in Albania' } });
-      if (error) throw error;
-      
-      if (data?.success) {
-        toast.success(`Generated: ${data.result?.title || 'New content'}`);
-        fetchPosts();
-      } else {
-        toast.info(data?.message || 'Content generation completed');
-      }
-    } catch (error: any) {
-      console.error('Generation error:', error);
-      toast.error(error.message || 'Failed to generate content');
-    }
-  };
+  const [params, setParams] = useSearchParams();
+  const [view, setView] = useState<"published" | "drafts" | "all">("published");
+  const [search, setSearch] = useState(params.get("q") || "");
+  const [cat, setCat] = useState("any");
+  const [lang, setLang] = useState("any");
+  const categories = useMemo(() => [...new Set(posts.map((p) => p.category).filter(Boolean))].sort(), [posts]);
+  const published = posts.filter((p) => p.is_published);
+  const month = new Date();
+  const thisMonth = published.filter((p) => { const d = new Date(p.created_at); return d.getMonth() === month.getMonth() && d.getFullYear() === month.getFullYear(); });
+  const totalViews = posts.reduce((s, p) => s + (p.views_count || 0), 0);
+  const top = [...published].sort((a, b) => (b.views_count || 0) - (a.views_count || 0))[0];
+  const noImage = posts.filter((p) => !p.featured_image).length;
+  const shown = sortedPosts.filter((p) => {
+    if (view === "published" && !p.is_published) return false;
+    if (view === "drafts" && p.is_published) return false;
+    if (cat !== "any" && p.category !== cat) return false;
+    if (lang !== "any" && p.language !== lang) return false;
+    const q = search.trim().toLowerCase();
+    return !q || `${p.title} ${p.slug}`.toLowerCase().includes(q);
+  });
+  const sortBtn = (key: SortKey, label: string) => (
+    <button type="button" onClick={() => handleSort(key)} className="inline-flex items-center uppercase">{label}<SortIcon column={key} /></button>
+  );
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold">Blog Management</h1>
-          <p className="text-muted-foreground mt-1">Create, edit, and manage blog posts</p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={runScheduledGenerator}>
-            <RefreshCw className="mr-2 h-4 w-4" />
-            Generate Content
-          </Button>
-          <Button onClick={() => setCreateDialogOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" />
-            New Post
-          </Button>
-        </div>
-      </div>
+    <AdminPage>
+      <PageHeader title="Blog" sub="Articles on jobs.al/blog, in Albanian and English."
+        actions={<button type="button" className={btnPrimary} onClick={() => setCreateDialogOpen(true)}><Plus className="h-4 w-4" />New post</button>} />
+      <StatGrid>
+        <StatCard label="Published" value={published.length} hint={`+${thisMonth.length} this month`} active={view === "published"} onClick={() => setView("published")} />
+        <StatCard label="Drafts" value={posts.length - published.length} hint="not visible yet" active={view === "drafts"} onClick={() => setView("drafts")} />
+        <StatCard label="Views, all time" value={totalViews.toLocaleString("en-US")} hint="across every article" />
+        <StatCard label="Most read" value={<span className="line-clamp-1 text-[20px]">{top ? top.title.split(/[:?]/)[0] : "·"}</span>} hint={top ? `${(top.views_count || 0).toLocaleString("en-US")} views` : ""} />
+      </StatGrid>
 
-      <CreatePostDialog
-        open={createDialogOpen}
-        onOpenChange={setCreateDialogOpen}
-        onSuccess={fetchPosts}
-        userId={user?.id || ''}
-      />
-
-      <EditPostDialog
-        open={editDialogOpen}
-        onOpenChange={setEditDialogOpen}
-        onSuccess={fetchPosts}
-        post={selectedPost}
-      />
+      <CreatePostDialog open={createDialogOpen} onOpenChange={setCreateDialogOpen} onSuccess={fetchPosts} userId={user?.id || ''} />
+      <EditPostDialog open={editDialogOpen} onOpenChange={setEditDialogOpen} onSuccess={fetchPosts} post={selectedPost} />
 
       <Card>
-        <CardHeader>
-          <CardTitle>All Posts ({posts.length})</CardTitle>
-          <CardDescription>Manage your blog posts - edit content, toggle publish status</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            </div>
-          ) : posts.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              No posts yet. Create your first post!
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[40%] cursor-pointer" onClick={() => handleSort('title')}>
-                    <span className="flex items-center">Title <SortIcon column="title" /></span>
-                  </TableHead>
-                  <TableHead className="cursor-pointer" onClick={() => handleSort('category')}>
-                    <span className="flex items-center">Category <SortIcon column="category" /></span>
-                  </TableHead>
-                  <TableHead className="cursor-pointer" onClick={() => handleSort('language')}>
-                    <span className="flex items-center">Lang <SortIcon column="language" /></span>
-                  </TableHead>
-                  <TableHead>Published</TableHead>
-                  <TableHead className="cursor-pointer" onClick={() => handleSort('views_count')}>
-                    <span className="flex items-center">Views <SortIcon column="views_count" /></span>
-                  </TableHead>
-                  <TableHead className="cursor-pointer" onClick={() => handleSort('created_at')}>
-                    <span className="flex items-center">Date <SortIcon column="created_at" /></span>
-                  </TableHead>
-                  <TableHead className="text-center">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sortedPosts.map((post) => (
-                  <TableRow key={post.id}>
-                    <TableCell className="font-medium">
-                      <div className="max-w-md">
-                        <p className="truncate">{post.title}</p>
-                        <p className="text-xs text-muted-foreground truncate">/blog/{post.slug}</p>
-                        {!post.featured_image && (
-                          <p className="mt-1 flex items-start gap-1 text-xs text-destructive">
-                            <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
-                            Add a featured image for better visibility (recommended: 800x530px, 3:2 ratio)
-                          </p>
-                        )}
+        <Tabs value={view} onChange={setView} tabs={[{ key: "published", label: "Published", count: published.length }, { key: "drafts", label: "Drafts", count: posts.length - published.length }, { key: "all", label: "All", count: posts.length }]} />
+        <FilterBar>
+          <label className={cn(inputCls, "flex flex-[1_1_240px] items-center gap-2")}>
+            <Search className="h-4 w-4 text-muted-foreground" />
+            <input value={search} onChange={(e) => { setSearch(e.target.value); if (params.get("q")) setParams({}, { replace: true }); }} placeholder="Search title" className="h-full min-w-0 flex-1 bg-transparent outline-none" />
+          </label>
+          <Select value={cat} onValueChange={setCat}><SelectTrigger className="h-[38px] w-[170px] rounded-[10px]"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="any">Category: any</SelectItem>{categories.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select>
+          <Select value={lang} onValueChange={setLang}><SelectTrigger className="h-[38px] w-[150px] rounded-[10px]"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="any">Language: any</SelectItem><SelectItem value="sq">Albanian</SelectItem><SelectItem value="en">English</SelectItem></SelectContent></Select>
+          {noImage > 0 && <span className="text-[13px] text-[#8A5300]"><AlertTriangle className="mr-1 inline h-3.5 w-3.5" />{noImage} post{noImage === 1 ? " has" : "s have"} no featured image</span>}
+        </FilterBar>
+        {loading ? <p className="p-6 text-sm text-muted-foreground">Loading posts…</p> : shown.length === 0 ? <Empty title="No posts here">Try another tab or filter.</Empty> : (
+          <div className="overflow-x-auto">
+            <table className={tableCls}>
+              <thead className={theadCls}><tr>
+                <th className={th}>{sortBtn("title", "Post")}</th><th className={cn(th, "hidden md:table-cell")}>{sortBtn("category", "Category")}</th>
+                <th className={cn(th, "hidden sm:table-cell")}>{sortBtn("language", "Language")}</th><th className={cn(th, "hidden lg:table-cell")}>{sortBtn("created_at", "Date")}</th>
+                <th className={cn(th, "hidden sm:table-cell")}>{sortBtn("views_count", "Views")}</th><th className={th}>Published</th><th className={th} />
+              </tr></thead>
+              <tbody>
+                {shown.map((post) => (
+                  <tr key={post.id} className={trCls}>
+                    <td className={cn(td, "min-w-[260px]")}>
+                      <div className="flex items-center gap-3">
+                        <span className="h-11 w-16 shrink-0 overflow-hidden rounded-[10px] bg-[#F1EFEB]">{post.featured_image ? <img src={post.featured_image} alt="" className="h-full w-full object-cover" loading="lazy" /> : <span className="grid h-full place-items-center"><AlertTriangle className="h-4 w-4 text-[#C98A00]" /></span>}</span>
+                        <span className="min-w-0"><strong className="line-clamp-2 text-sm leading-snug text-ink">{post.title}</strong><span className="block truncate text-[13px] text-muted-foreground">/blog/{post.slug}</span></span>
                       </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="secondary">{post.category}</Badge>
-                    </TableCell>
-                    <TableCell>
-                      <span className="text-lg">{post.language === 'en' ? '🇬🇧' : '🇦🇱'}</span>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <Switch
-                          checked={post.is_published}
-                          onCheckedChange={() => togglePublish(post)}
-                          disabled={togglingPublish === post.id}
-                        />
-                        {togglingPublish === post.id && (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <span className="flex items-center gap-1">
-                        <Eye className="h-4 w-4" />
-                        {post.views_count}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <span className="flex items-center gap-1 text-sm text-muted-foreground">
-                        <Calendar className="h-4 w-4" />
-                        {formatDate(post.created_at)}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <div className="flex justify-center gap-1">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => openEditDialog(post)}
-                          title="Edit post"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        {post.is_published && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => window.open(`/blog/${post.slug}`, '_blank')}
-                            title="View post"
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                        )}
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => deletePost(post.id)}
-                          title="Delete post"
-                        >
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
+                    </td>
+                    <td className={cn(td, "hidden md:table-cell")}>{post.category}</td>
+                    <td className={cn(td, "hidden sm:table-cell")}><Tag>{post.language === "en" ? "English" : "Shqip"}</Tag></td>
+                    <td className={cn(td, "hidden whitespace-nowrap text-muted-foreground lg:table-cell")}>{formatDate(post.created_at)}</td>
+                    <td className={cn(td, "hidden sm:table-cell")}>{(post.views_count || 0).toLocaleString("en-US")}</td>
+                    <td className={td}><span className="flex items-center gap-2"><Switch checked={post.is_published} onCheckedChange={() => togglePublish(post)} disabled={togglingPublish === post.id} aria-label="Published" />{togglingPublish === post.id && <Loader2 className="h-3 w-3 animate-spin" />}</span></td>
+                    <td className={cn(td, "whitespace-nowrap text-right")}>
+                      <button type="button" className={btnSm} onClick={() => openEditDialog(post)}><Pencil className="h-3.5 w-3.5" />Edit</button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger aria-label="More" className="ml-1 inline-flex h-8 w-8 items-center justify-center rounded-lg hover:bg-[#F1EFEB]"><MoreHorizontal className="h-4 w-4" /></DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-48">
+                          {post.is_published && <DropdownMenuItem onClick={() => window.open(`/blog/${post.slug}`, "_blank")}><Eye className="mr-2 h-4 w-4" />View on site</DropdownMenuItem>}
+                          <DropdownMenuItem onClick={() => deletePost(post.id)} className="text-brand-red"><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </td>
+                  </tr>
                 ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
-    </div>
+    </AdminPage>
   );
 };
 

@@ -42,7 +42,7 @@ type PromoCode = {
   created_at: string;
 };
 
-export default function AdminPromoCodes() {
+export default function AdminPromoCodes({ embedded = false }: { embedded?: boolean }) {
   const queryClient = useQueryClient();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingCode, setEditingCode] = useState<PromoCode | null>(null);
@@ -177,10 +177,10 @@ export default function AdminPromoCodes() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
+    <div className={embedded ? "space-y-6" : "p-6 space-y-6"}>
+      {!embedded && <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold">Promo Codes</h1>
-      </div>
+      </div>}
 
         {/* Stats */}
         <div className="grid gap-4 md:grid-cols-3">

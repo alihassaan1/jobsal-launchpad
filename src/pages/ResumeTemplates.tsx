@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import Navigation from "@/components/Navigation";
 import ResumeThumbnail from "@/components/resume-templates/ResumeThumbnail";
 import { RESUME_TEMPLATES, SAMPLE_RESUME } from "@/components/resume-templates/registry";
+import { useEnabledTemplates } from "@/hooks/useResumeAISettings";
 
 const DESCRIPTIONS_SQ: Record<string, string> = {
   vlora: "Një kolonë, i ndërtuar për sistemet ATS, me tituj elegantë",
@@ -17,6 +18,7 @@ const DESCRIPTIONS_SQ: Record<string, string> = {
 };
 
 export default function ResumeTemplates() {
+  const { templates: enabledTemplates } = useEnabledTemplates();
   const { user } = useAuth();
   const { language } = useLanguage();
   const sq = language === "sq";
@@ -51,7 +53,7 @@ export default function ResumeTemplates() {
           </div>
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
-            {RESUME_TEMPLATES.map((t) => (
+            {enabledTemplates.map((t) => (
               <Card key={t.slug} className="flex flex-col transition-shadow hover:shadow-lg">
                 <CardHeader>
                   <CardTitle>{t.label}</CardTitle>

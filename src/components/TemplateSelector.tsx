@@ -10,6 +10,7 @@ import {
   withPreviewFallback,
   type ResumeTemplateData,
 } from "./resume-templates/registry";
+import { useEnabledTemplates } from "@/hooks/useResumeAISettings";
 
 interface TemplateSelectorProps {
   open: boolean;
@@ -28,6 +29,9 @@ export default function TemplateSelector({
 }: TemplateSelectorProps) {
   const [previewTemplate, setPreviewTemplate] = useState<string | null>(null);
   const previewData = withPreviewFallback(resumeData);
+  const { isOff } = useEnabledTemplates();
+  // A CV already using a switched-off template keeps it; new picks come from the enabled ones.
+  const choices = RESUME_TEMPLATES.filter((t) => !isOff(t.slug) || t.slug === currentTemplate);
 
   return (
     <>
@@ -38,7 +42,7 @@ export default function TemplateSelector({
           </DialogHeader>
           <ScrollArea className="h-[70vh] pr-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {RESUME_TEMPLATES.map((template) => (
+              {choices.map((template) => (
                 <Card
                   key={template.slug}
                   className={`p-4 transition-all hover:shadow-lg ${

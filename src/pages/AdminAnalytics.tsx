@@ -1,297 +1,220 @@
-import { useAuth } from "@/contexts/AuthContext";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { Navigate } from "@/lib/router";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { DollarSign, Users, Briefcase, TrendingUp, Download } from "lucide-react";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-} from "recharts";
-import { Button } from "@/components/ui/button";
+import { downloadCsv } from "@/lib/adminFiles";
+import { cn } from "@/lib/utils";
+import { AdminPage, PageHeader, StatGrid, StatCard, Card, CardHead, Empty, Seg, Tag, btn, fmtDay } from "@/components/admin/ui";
 
-const COLORS = ["hsl(var(--primary))", "hsl(var(--secondary))", "hsl(var(--accent))", "#82ca9d"];
+type Period = "30" | "90" | "365";
+type Row = { name: string; n: number };
+interface Data {
+  days: number;
+  views_since: string | null;
+  totals: Record<string, number>;
+  signups: { week: string; seekers: number; employers: number }[];
+  by_field: Row[];
+  by_city: Row[];
+  top_pages: { type: "job" | "company"; id: string; title: string; slug: string | null; n: number }[];
+}
+
+const PERIOD_LABEL: Record<Period, string> = { "30": "30 days", "90": "90 days", "365": "12 months" };
+const fmt = (n?: number) => (n ?? 0).toLocaleString("en-US");
+
+function change(now: number, before: number) {
+  if (before < 10) return null; // too few to compare fairly
+  const pct = Math.round(((now - before) / before) * 100);
+  return `${pct >= 0 ? "+" : ""}${pct}% vs previous`;
+}
+
+// Same city written two ways ("Tiranë", "Tirana") counts once.
+const CITY_ALIAS: Record<string, string> = { "tiranë": "Tirana", tirane: "Tirana", "durrës": "Durrës", durres: "Durrës", "vlorë": "Vlorë", vlore: "Vlorë", "shkodër": "Shkodër", shkoder: "Shkodër", "sarandë": "Sarandë", sarande: "Sarandë", "korçë": "Korçë", korce: "Korçë" };
+function mergeCities(rows: Row[]) {
+  const m = new Map<string, number>();
+  rows.forEach((r) => { const k = CITY_ALIAS[r.name.toLowerCase()] ?? r.name; m.set(k, (m.get(k) ?? 0) + r.n); });
+  return [...m].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n);
+}
+
+function Bars({ rows, tone = "red" }: { rows: Row[]; tone?: "red" | "ink" }) {
+  if (!rows.length) return <Empty title="No data in this period" />;
+  const max = Math.max(...rows.map((r) => r.n), 1);
+  return (
+    <ul className="space-y-3 p-5">
+      {rows.map((r) => (
+        <li key={r.name}>
+          <div className="mb-1 flex justify-between text-sm"><span className="truncate text-ink">{r.name}</span><strong className="pl-3 text-ink">{fmt(r.n)}</strong></div>
+          <div className="h-2 rounded-full bg-[#F1EFEB]"><div className={cn("h-2 rounded-full", tone === "red" ? "bg-brand-red" : "bg-ink")} style={{ width: `${Math.max(3, (r.n / max) * 100)}%` }} /></div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// Weeks (or months) with no sign-ups are missing from the data; show them as zero.
+function fillGaps(rows: Data["signups"], monthly: boolean) {
+  if (rows.length < 2) return rows;
+  const byKey = new Map(rows.map((r) => [r.week, r]));
+  const out: Data["signups"] = [];
+  const d = new Date(rows[0].week + "T00:00:00Z");
+  const end = new Date(rows[rows.length - 1].week + "T00:00:00Z");
+  while (d <= end && out.length < 120) {
+    const k = d.toISOString().slice(0, 10);
+    out.push(byKey.get(k) ?? { week: k, seekers: 0, employers: 0 });
+    if (monthly) d.setUTCMonth(d.getUTCMonth() + 1); else d.setUTCDate(d.getUTCDate() + 7);
+  }
+  return out;
+}
+
+function SignupChart({ rows: raw, monthly }: { rows: Data["signups"]; monthly: boolean }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const rows = useMemo(() => fillGaps(raw, monthly), [raw, monthly]);
+  if (!rows.length) return <Empty title="No sign-ups in this period" />;
+  const W = 760, H = 240, L = 36, R = 12, T = 14, B = 30;
+  const max = Math.max(4, ...rows.map((r) => r.seekers + r.employers));
+  const step = rows.length > 1 ? (W - L - R) / (rows.length - 1) : 0;
+  const x = (i: number) => (rows.length > 1 ? L + i * step : (W - L - R) / 2 + L);
+  const y = (v: number) => T + (H - T - B) * (1 - v / max);
+  const line = (k: "seekers" | "employers") => rows.map((r, i) => `${i ? "L" : "M"}${x(i)},${y(r[k])}`).join(" ");
+  const area = `${line("seekers")} L${x(rows.length - 1)},${y(0)} L${x(0)},${y(0)} Z`;
+  const label = (w: string) => new Date(w).toLocaleDateString("en-GB", monthly ? { month: "short", year: "2-digit" } : { day: "numeric", month: "short" });
+  const ticks = [0, Math.round(max / 2), max];
+  const every = Math.ceil(rows.length / 7);
+  const h = hover !== null ? rows[hover] : null;
+
+  return (
+    <div className="relative px-3 pb-4 pt-2 sm:px-5">
+      <div className="mb-2 flex gap-4 text-[13px] text-muted-foreground">
+        <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-brand-red" />Job seekers</span>
+        <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-ink" />Employers</span>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" onMouseLeave={() => setHover(null)}
+        onMouseMove={(e) => {
+          const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
+          const px = ((e.clientX - r.left) / r.width) * W;
+          setHover(Math.max(0, Math.min(rows.length - 1, Math.round(step ? (px - L) / step : 0))));
+        }}>
+        {ticks.map((t) => (
+          <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#ECEAE6" /><text x={L - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#8A8F98">{t}</text></g>
+        ))}
+        <path d={area} fill="#CF1F2A" opacity="0.07" />
+        <path d={line("seekers")} fill="none" stroke="#CF1F2A" strokeWidth="2.5" strokeLinejoin="round" />
+        <path d={line("employers")} fill="none" stroke="#16181D" strokeWidth="2" strokeLinejoin="round" />
+        {rows.map((r, i) => (i % every === 0 || i === rows.length - 1) && (
+          <text key={r.week} x={x(i)} y={H - 8} textAnchor={i === rows.length - 1 && rows.length > 1 ? "end" : i === 0 && rows.length > 1 ? "start" : "middle"} fontSize="11" fill="#8A8F98">{label(r.week)}</text>
+        ))}
+        {hover !== null && h && (
+          <g>
+            <line x1={x(hover)} x2={x(hover)} y1={T} y2={y(0)} stroke="#CFCBC4" strokeDasharray="3 3" />
+            <circle cx={x(hover)} cy={y(h.seekers)} r="4.5" fill="#fff" stroke="#CF1F2A" strokeWidth="2.5" />
+            <circle cx={x(hover)} cy={y(h.employers)} r="4" fill="#fff" stroke="#16181D" strokeWidth="2" />
+          </g>
+        )}
+      </svg>
+      {hover !== null && h && (
+        <div className="pointer-events-none absolute top-0 z-10 min-w-[160px] rounded-xl bg-ink px-3 py-2.5 text-[13px] text-white shadow-lg"
+          style={{ left: `clamp(8px, calc(${(x(hover) / W) * 100}% - 80px), calc(100% - 172px))` }}>
+          <div className="mb-1 font-semibold">{monthly ? label(h.week) : `Week of ${label(h.week)}`}</div>
+          <div className="flex justify-between gap-4"><span className="text-white/70">Job seekers</span><b>{h.seekers}</b></div>
+          <div className="flex justify-between gap-4"><span className="text-white/70">Employers</span><b>{h.employers}</b></div>
+          <div className="mt-1 flex justify-between gap-4 border-t border-white/15 pt-1"><span className="text-white/70">Total</span><b>{h.seekers + h.employers}</b></div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function AdminAnalytics() {
-  const { userRole } = useAuth();
-
-  // Fetch overall stats
-  const { data: stats } = useQuery({
-    queryKey: ["admin-stats"],
+  const [period, setPeriod] = useState<Period>("90");
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["admin-analytics", period],
     queryFn: async () => {
-      const [jobsData, applicationsData, companiesData, usersData] = await Promise.all([
-        supabase.from("jobs").select("id, created_at, category"),
-        supabase.from("applications").select("id, created_at"),
-        supabase.from("companies").select("id"),
-        supabase.from("profiles").select("id"),
-      ]);
-
-      return {
-        totalJobs: jobsData.data?.length || 0,
-        totalApplications: applicationsData.data?.length || 0,
-        totalCompanies: companiesData.data?.length || 0,
-        totalUsers: usersData.data?.length || 0,
-        jobs: jobsData.data || [],
-        applications: applicationsData.data || [],
-      };
-    },
-  });
-
-  // Fetch subscriptions data
-  const { data: subscriptions = [] } = useQuery({
-    queryKey: ["admin-subscriptions-stats"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("subscriptions")
-        .select(
-          `
-          *,
-          subscription_plans(name, price_monthly, price_yearly)
-        `
-        )
-        .eq("status", "active");
+      const { data, error } = await (supabase.rpc as any)("admin_analytics", { _days: Number(period) });
       if (error) throw error;
-      return data;
+      return data as Data;
     },
   });
 
-  // Fetch job categories distribution
-  const { data: categoryStats } = useQuery({
-    queryKey: ["category-stats"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("jobs").select("category");
-      if (error) throw error;
+  const t = data?.totals ?? {};
+  const cities = useMemo(() => mergeCities(data?.by_city ?? []).slice(0, 6), [data]);
+  const fields = (data?.by_field ?? []).slice(0, 6);
+  const viewsSince = data?.views_since ? new Date(data.views_since) : null;
+  const viewsPartial = viewsSince && viewsSince.getTime() > Date.now() - Number(period) * 86400_000;
+  const funnel = [
+    { label: "Looked at a job", n: t.job_viewers ?? 0, hint: "different visitors" },
+    { label: "Sent an application", n: t.applicants ?? 0, hint: "different job seekers" },
+  ];
+  const fMax = Math.max(1, ...funnel.map((f) => f.n));
 
-      const counts = data.reduce(
-        (acc, job) => {
-          acc[job.category] = (acc[job.category] || 0) + 1;
-          return acc;
-        },
-        {} as Record<string, number>
-      );
-
-      return Object.entries(counts)
-        .map(([name, value]) => ({ name, value }))
-        .sort((a, b) => b.value - a.value)
-        .slice(0, 5);
-    },
-  });
-
-  if (userRole !== "admin") {
-    return <Navigate to="/" replace />;
-  }
-
-  // Calculate revenue (estimated from subscriptions)
-  const monthlyRevenue = subscriptions.reduce((sum, sub: any) => {
-    return sum + (sub.subscription_plans?.price_monthly || 0);
-  }, 0);
-
-  const yearlyRevenue = subscriptions.reduce((sum, sub: any) => {
-    return sum + (sub.subscription_plans?.price_yearly || 0);
-  }, 0);
-
-  // Subscription tier distribution
-  const tierDistribution = subscriptions.reduce(
-    (acc, sub: any) => {
-      const tier = sub.tier || "free";
-      acc[tier] = (acc[tier] || 0) + 1;
-      return acc;
-    },
-    {} as Record<string, number>
-  );
-
-  const tierChartData = Object.entries(tierDistribution).map(([name, value]) => ({
-    name: name.charAt(0).toUpperCase() + name.slice(1),
-    value,
-  }));
-
-  // Export data as CSV
-  const exportData = () => {
-    const csvContent = [
-      ["Metric", "Value"],
-      ["Total Jobs", stats?.totalJobs || 0],
-      ["Total Applications", stats?.totalApplications || 0],
-      ["Total Companies", stats?.totalCompanies || 0],
-      ["Total Users", stats?.totalUsers || 0],
-      ["Active Subscriptions", subscriptions.length],
-      ["Monthly Revenue (ALL)", (monthlyRevenue / 100).toFixed(2)],
-      ["Yearly Revenue (ALL)", (yearlyRevenue / 100).toFixed(2)],
-    ]
-      .map((row) => row.join(","))
-      .join("\n");
-
-    const blob = new Blob([csvContent], { type: "text/csv" });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `analytics-${new Date().toISOString().split("T")[0]}.csv`;
-    a.click();
+  const exportCsv = () => {
+    if (!data) return;
+    downloadCsv(`jobsal-analytics-${PERIOD_LABEL[period].replace(" ", "-")}.csv`, [
+      ["Period", "Job seekers", "Employers"],
+      ...data.signups.map((s) => [s.week, s.seekers, s.employers]),
+      [],
+      ["Applications by field", "Count"], ...fields.map((r) => [r.name, r.n]),
+      [],
+      ["Jobs by city", "Count"], ...cities.map((r) => [r.name, r.n]),
+    ] as any);
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold mb-2">Platform Analytics</h1>
-          <p className="text-muted-foreground">Overview of platform performance and revenue</p>
-        </div>
-        <Button onClick={exportData}>
-          <Download className="h-4 w-4 mr-2" />
-          Export CSV
-        </Button>
-      </div>
+    <AdminPage>
+      <PageHeader title="Analytics" sub={`How jobs.al is growing. Figures for the last ${PERIOD_LABEL[period]}.`}
+        actions={<>
+          <Seg value={period} onChange={setPeriod} options={(["30", "90", "365"] as Period[]).map((k) => ({ key: k, label: PERIOD_LABEL[k] }))} />
+          <button type="button" className={btn} onClick={exportCsv} disabled={!data}><Download className="h-4 w-4" />Export CSV</button>
+        </>} />
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Total Jobs Posted</CardTitle>
-            <Briefcase className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats?.totalJobs || 0}</div>
-          </CardContent>
-        </Card>
+      {error ? <Card><Empty title="Could not load analytics">{(error as Error).message}</Empty></Card> : (
+        <>
+          <StatGrid>
+            <StatCard label="Job page views" value={isLoading ? "·" : fmt(t.job_views)} hint={change(t.job_views, t.job_views_prev) ?? (viewsSince ? `counted since ${fmtDay(data?.views_since)}` : "")} />
+            <StatCard label="New job seekers" value={isLoading ? "·" : fmt(t.seekers)} hint={change(t.seekers, t.seekers_prev) ?? `${fmt(t.employers)} new employers`} to="/admin/users" />
+            <StatCard label="Jobs posted" value={isLoading ? "·" : fmt(t.jobs)} hint={change(t.jobs, t.jobs_prev) ?? ""} to="/admin/jobs" />
+            <StatCard label="Applications" value={isLoading ? "·" : fmt(t.applications)} hint={t.jobs ? `${(t.applications / t.jobs).toFixed(1)} per job posted` : change(t.applications, t.applications_prev) ?? ""} to="/admin/applications" />
+          </StatGrid>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Total Applications</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats?.totalApplications || 0}</div>
-          </CardContent>
-        </Card>
+          <Card>
+            <CardHead title={period === "365" ? "Sign-ups per month" : "Sign-ups per week"} />
+            {isLoading ? <p className="p-6 text-sm text-muted-foreground">Loading…</p> : <SignupChart rows={data?.signups ?? []} monthly={period === "365"} />}
+          </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Active Subscribers</CardTitle>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{subscriptions.length}</div>
-          </CardContent>
-        </Card>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card><CardHead title="Applications by field" />{isLoading ? null : <Bars rows={fields} />}</Card>
+            <Card><CardHead title="Jobs posted by city" />{isLoading ? null : <Bars rows={cities} tone="ink" />}</Card>
+          </div>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Monthly Revenue</CardTitle>
-            <DollarSign className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">ALL {(monthlyRevenue / 100).toFixed(0)}</div>
-            <p className="text-xs text-muted-foreground">
-              ~ALL {(yearlyRevenue / 100).toFixed(0)}/year
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-        <Card>
-          <CardHeader>
-            <CardTitle>Top Job Categories</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={categoryStats}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="name" />
-                <YAxis />
-                <Tooltip />
-                <Bar dataKey="value" fill="hsl(var(--primary))" />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Subscription Tier Distribution</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <PieChart>
-                <Pie
-                  data={tierChartData}
-                  cx="50%"
-                  cy="50%"
-                  labelLine={false}
-                  label={({ name, value }) => `${name}: ${value}`}
-                  outerRadius={80}
-                  fill="#8884d8"
-                  dataKey="value"
-                >
-                  {tierChartData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+          <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
+            <Card>
+              <CardHead title="Most viewed pages" right={viewsPartial ? <span className="text-xs text-muted-foreground">views counted since {fmtDay(data?.views_since)}</span> : undefined} />
+              {!data?.top_pages.length ? <Empty title="No views in this period" /> : (
+                <ul>
+                  {data.top_pages.map((p, i) => (
+                    <li key={p.id} className="flex items-center gap-3 border-t border-border px-5 py-3 text-sm first:border-t-0">
+                      <span className="w-5 text-muted-foreground">{i + 1}</span>
+                      <a href={p.slug ? `/${p.type === "job" ? "jobs" : "companies"}/${p.slug}` : undefined} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate font-medium text-ink hover:underline">{p.title}</a>
+                      <Tag tone={p.type === "job" ? "blue" : "purple"}>{p.type === "job" ? "Job" : "Company"}</Tag>
+                      <strong className="w-14 text-right text-ink">{fmt(p.n)}</strong>
+                    </li>
                   ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Detailed Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Platform Overview</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Total Users</span>
-                <span className="font-semibold">{stats?.totalUsers || 0}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Total Companies</span>
-                <span className="font-semibold">{stats?.totalCompanies || 0}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Jobs Posted</span>
-                <span className="font-semibold">{stats?.totalJobs || 0}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Applications Received</span>
-                <span className="font-semibold">{stats?.totalApplications || 0}</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Revenue Breakdown</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {Object.entries(tierDistribution).map(([tier, count]) => {
-                const plan = subscriptions.find((s: any) => s.tier === tier)?.subscription_plans;
-                const revenue = (plan?.price_monthly || 0) * count;
-                return (
-                  <div key={tier} className="flex justify-between">
-                    <span className="text-muted-foreground">
-                      {tier.charAt(0).toUpperCase() + tier.slice(1)} ({count})
-                    </span>
-                    <span className="font-semibold">ALL {(revenue / 100).toFixed(0)}/mo</span>
+                </ul>
+              )}
+            </Card>
+            <Card>
+              <CardHead title="From visit to application" />
+              <div className="space-y-4 p-5">
+                {funnel.map((f) => (
+                  <div key={f.label}>
+                    <div className="mb-1 flex items-baseline justify-between text-sm"><span className="text-ink">{f.label} <span className="text-muted-foreground">({f.hint})</span></span><strong className="text-ink">{fmt(f.n)}</strong></div>
+                    <div className="h-3 rounded-full bg-[#F1EFEB]"><div className="h-3 rounded-full bg-brand-red" style={{ width: `${Math.max(2, (f.n / fMax) * 100)}%` }} /></div>
                   </div>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+                ))}
+                {funnel[0].n > 0 && <p className="text-[13px] text-muted-foreground">{((funnel[1].n / funnel[0].n) * 100).toFixed(1)}% of visitors who opened a job went on to apply.</p>}
+              </div>
+            </Card>
+          </div>
+        </>
+      )}
+    </AdminPage>
   );
 }

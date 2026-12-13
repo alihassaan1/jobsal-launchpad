@@ -117,6 +117,16 @@ export function packageTemplates(d: D, wrap: Wrap): Record<string, { subject: st
         cta: "Shiko faturimin / View billing", ctaUrl: BILLING,
       })),
     },
+    "invoice-created": {
+      subject: `Fatura ${d.invoiceNumber || ""} nga Jobs.al / Invoice ${d.invoiceNumber || ""}`,
+      html: wrap(block({
+        title: "Fatura juaj", heading: hi(d),
+        sq: `Ju dërgojmë faturën <strong>${esc(d.invoiceNumber)}</strong> për shërbimet në Jobs.al. Mund ta shkarkoni dhe ta paguani nga faqja e faturimit.`,
+        en: `Here is invoice ${esc(d.invoiceNumber)} for your Jobs.al services. You can download and pay it from your billing page.`,
+        details: rows([["Nr. i faturës / Invoice", d.invoiceNumber], ["Shuma / Amount", d.amount ? `${d.currency === "EUR" || !d.currency ? "€" : ""}${d.amount}${d.currency && d.currency !== "EUR" ? ` ${d.currency}` : ""}` : undefined], ["Afati / Due", d.dueDate]]),
+        cta: "Shiko faturën / View invoice", ctaUrl: BILLING,
+      }), "Fatura juaj nga Jobs.al / Your Jobs.al invoice"),
+    },
     "admin-payment-notification": {
       subject: `New payment: ${d.amount || ""}, ${d.packageName || ""} (${d.companyName || d.email || ""})`,
       html: wrapEmail(h1("New payment received")

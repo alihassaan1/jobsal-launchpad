@@ -1,402 +1,258 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Input } from "@/components/ui/input";
+import { useAuth } from "@/contexts/AuthContext";
+import { useSocialLinks } from "@/hooks/useSocialLinks";
 import { toast } from "sonner";
-import { Mail, Send, Clock, CheckCircle, XCircle, Eye, BarChart3, RefreshCw, Users } from "lucide-react";
-import { format } from "date-fns";
+import { Clock, Eye, Loader2, Mail, Search, Send } from "lucide-react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { EMAILS as LIST, renderEmail } from "@/lib/emailPreview";
+const EMAILS = LIST;
+type EmailDef = (typeof LIST)[number];
+import {
+  AdminPage, PageHeader, StatGrid, StatCard, Card, CardHead, Tabs, FilterBar, Tag, Empty, Seg,
+  th, td, tableCls, theadCls, trCls, inputCls, btn, btnPrimary, btnSm, ago,
+} from "@/components/admin/ui";
+
+type View = "templates" | "log" | "reminders";
+const GROUPS = ["Job seekers", "Job alerts", "Employers", "Payments", "Admin"] as const;
+const AUD_TONE = { "Job seekers": "blue", Employers: "purple", Subscribers: "green", Admins: "ink" } as const;
+const nameOf = (slug: string) => EMAILS.find((e) => e.slug === slug)?.name ?? slug;
 
 export default function AdminEmails() {
-  const queryClient = useQueryClient();
-  const [selectedTemplate, setSelectedTemplate] = useState<string | null>(null);
-  const [testEmail, setTestEmail] = useState("");
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  const social = useSocialLinks() as Record<string, string>;
+  const [params, setParams] = useSearchParams();
+  const [view, setView] = useState<View>((params.get("tab") as View) || "templates");
+  const [open, setOpen] = useState<EmailDef | null>(null);
+  const [lang, setLang] = useState<"sq" | "en">("sq");
+  const [logSearch, setLogSearch] = useState("");
+  const [logStatus, setLogStatus] = useState("any");
+  const [logTemplate, setLogTemplate] = useState("any");
 
-  // Fetch email templates
-  const { data: templates, isLoading: templatesLoading } = useQuery({
-    queryKey: ["email-templates"],
+  const go = (v: View) => { setView(v); setParams(v === "templates" ? {} : { tab: v }, { replace: true }); };
+
+  const since30 = useMemo(() => new Date(Date.now() - 30 * 86400_000).toISOString(), []);
+  const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
+
+  const { data: stats } = useQuery({
+    queryKey: ["email-stats", since30],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("email_templates")
-        .select("*")
-        .order("category", { ascending: true });
-      if (error) throw error;
-      return data;
+      const c = (q: any) => q.then((r: any) => r.count ?? 0);
+      const base = () => supabase.from("email_logs").select("id", { count: "exact", head: true });
+      const [sent30, today_, failed30, alerts30] = await Promise.all([
+        c(base().eq("status", "sent").gte("created_at", since30)),
+        c(base().eq("status", "sent").gte("created_at", today)),
+        c(base().eq("status", "failed").gte("created_at", since30)),
+        c(base().eq("status", "sent").in("template_slug", ["weekly-job-alert", "job-match"]).gte("created_at", since30)),
+      ]);
+      return { sent30, today: today_, failed30, alerts30 };
     },
   });
 
-  // Fetch email logs
-  const { data: logs, isLoading: logsLoading } = useQuery({
+  const { data: logs = [], isLoading: logsLoading } = useQuery({
     queryKey: ["email-logs"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("email_logs")
-        .select(`
-          *,
-          profiles:user_id (full_name, email)
-        `)
+        .select("id, email_to, subject, template_slug, status, error_message, created_at, sent_at, opened_at, profiles:user_id (full_name)")
         .order("created_at", { ascending: false })
-        .limit(100);
+        .limit(300);
       if (error) throw error;
-      return data;
+      return data as any[];
     },
   });
 
-  // Fetch email stats
-  const { data: stats } = useQuery({
-    queryKey: ["email-stats"],
-    queryFn: async () => {
-      const { data: totalSent, error: sentError } = await supabase
-        .from("email_logs")
-        .select("*", { count: "exact", head: true })
-        .eq("status", "sent");
+  const lastSent = useMemo(() => {
+    const m: Record<string, string> = {};
+    logs.forEach((l) => { if (l.status === "sent" && !m[l.template_slug]) m[l.template_slug] = l.created_at; });
+    return m;
+  }, [logs]);
 
-      const { data: totalFailed, error: failedError } = await supabase
-        .from("email_logs")
-        .select("*", { count: "exact", head: true })
-        .eq("status", "failed");
-
-      const { data: todaySent } = await supabase
-        .from("email_logs")
-        .select("*", { count: "exact", head: true })
-        .eq("status", "sent")
-        .gte("created_at", new Date().toISOString().split("T")[0]);
-
-      // Get users without resumes for pending reminders
-      const { data: usersWithoutResumes } = await supabase
-        .from("profiles")
-        .select("id")
-        .not("id", "in", (
-          supabase.from("resumes").select("user_id")
-        ));
-
-      return {
-        totalSent: (totalSent as any)?.length ?? 0,
-        totalFailed: (totalFailed as any)?.length ?? 0,
-        todaySent: (todaySent as any)?.length ?? 0,
-        pendingReminders: usersWithoutResumes?.length ?? 0,
-      };
-    },
-  });
-
-  // Send test email mutation
-  const sendTestMutation = useMutation({
-    mutationFn: async ({ email, templateSlug }: { email: string; templateSlug: string }) => {
-      const response = await supabase.functions.invoke("send-email", {
-        body: {
-          to: email,
-          templateSlug,
-          data: { name: "Test User", jobCount: "5", newJobsCount: "25" },
-        },
+  const sendTest = useMutation({
+    mutationFn: async (def: EmailDef) => {
+      if (!user?.email) throw new Error("Your account has no email address");
+      const { data, error } = await supabase.functions.invoke("send-email", {
+        body: { to: user.email, templateSlug: def.slug, data: { ...def.sample, language: def.to === "Admins" ? "en" : lang } },
       });
-      if (response.error) throw response.error;
-      return response.data;
+      if (error) throw error;
+      if ((data as any)?.error) throw new Error((data as any).error);
     },
-    onSuccess: () => {
-      toast.success("Test email sent successfully!");
-      queryClient.invalidateQueries({ queryKey: ["email-logs"] });
-    },
-    onError: (error: any) => {
-      toast.error(`Failed to send test email: ${error.message}`);
-    },
+    onSuccess: () => { toast.success(`Test sent to ${user?.email}`); qc.invalidateQueries({ queryKey: ["email-logs"] }); qc.invalidateQueries({ queryKey: ["email-stats"] }); },
+    onError: (e: any) => toast.error(`Could not send: ${e.message}`),
   });
 
-  // Trigger scheduled reminders mutation
-  const triggerRemindersMutation = useMutation({
+  const runReminders = useMutation({
     mutationFn: async () => {
-      const response = await supabase.functions.invoke("scheduled-email-reminders");
-      if (response.error) throw response.error;
-      return response.data;
+      const { data, error } = await supabase.functions.invoke("scheduled-email-reminders");
+      if (error) throw error;
+      return data as any;
     },
-    onSuccess: (data) => {
-      toast.success(`Reminders processed! Sent: ${data.results?.emailsSent || 0}, Skipped: ${data.results?.skipped || 0}`);
-      queryClient.invalidateQueries({ queryKey: ["email-logs"] });
-    },
-    onError: (error: any) => {
-      toast.error(`Failed to trigger reminders: ${error.message}`);
-    },
+    onSuccess: (d) => { toast.success(`Reminders done. Sent ${d?.results?.emailsSent ?? 0}, skipped ${d?.results?.skipped ?? 0}.`); qc.invalidateQueries({ queryKey: ["email-logs"] }); },
+    onError: (e: any) => toast.error(`Could not run reminders: ${e.message}`),
   });
 
-  const handleSendTest = () => {
-    if (!testEmail || !selectedTemplate) {
-      toast.error("Please enter an email and select a template");
-      return;
-    }
-    sendTestMutation.mutate({ email: testEmail, templateSlug: selectedTemplate });
-  };
+  const preview = useMemo(() => (open ? renderEmail(open, lang, social) : null), [open, lang, social]);
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "sent":
-        return <Badge className="bg-green-500/10 text-green-600 border-green-500/20"><CheckCircle className="w-3 h-3 mr-1" /> Sent</Badge>;
-      case "failed":
-        return <Badge variant="destructive"><XCircle className="w-3 h-3 mr-1" /> Failed</Badge>;
-      case "opened":
-        return <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/20"><Eye className="w-3 h-3 mr-1" /> Opened</Badge>;
-      default:
-        return <Badge variant="secondary"><Clock className="w-3 h-3 mr-1" /> {status}</Badge>;
-    }
-  };
-
-  const getCategoryBadge = (category: string) => {
-    const colors: Record<string, string> = {
-      onboarding: "bg-purple-500/10 text-purple-600 border-purple-500/20",
-      engagement: "bg-orange-500/10 text-orange-600 border-orange-500/20",
-      transactional: "bg-blue-500/10 text-blue-600 border-blue-500/20",
-      digest: "bg-green-500/10 text-green-600 border-green-500/20",
-      alerts: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
-    };
-    return <Badge className={colors[category] || ""}>{category}</Badge>;
-  };
+  const shownLogs = logs.filter((l) => {
+    if (logStatus !== "any" && l.status !== logStatus) return false;
+    if (logTemplate !== "any" && l.template_slug !== logTemplate) return false;
+    const q = logSearch.trim().toLowerCase();
+    return !q || `${l.email_to} ${l.subject} ${l.profiles?.full_name ?? ""}`.toLowerCase().includes(q);
+  });
+  const reminderSlugs = ["resume-reminder-1", "resume-reminder-2", "resume-reminder-final", "profile-incomplete", "reactivation"];
+  const reminderLogs = logs.filter((l) => reminderSlugs.includes(l.template_slug));
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Email Marketing</h1>
-        <p className="text-muted-foreground">Manage email templates, view logs, and send test emails</p>
-      </div>
+    <AdminPage>
+      <PageHeader title="Emails" sub="Every email Jobs.al sends, what it looks like, and what went out." />
+      <StatGrid>
+        <StatCard label="Sent, last 30 days" value={(stats?.sent30 ?? 0).toLocaleString("en-US")} hint={`${stats?.today ?? 0} today`} onClick={() => go("log")} />
+        <StatCard label="Job alerts, 30 days" value={(stats?.alerts30 ?? 0).toLocaleString("en-US")} hint="weekly alerts and CV matches" />
+        <StatCard label="Failed, 30 days" value={stats?.failed30 ?? 0} hint={stats?.failed30 ? "see the sent log" : "all delivered to the provider"} onClick={() => { setLogStatus("failed"); go("log"); }} />
+        <StatCard label="Email templates" value={EMAILS.length} hint="in Albanian, some also in English" onClick={() => go("templates")} />
+      </StatGrid>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Sent</CardTitle>
-            <Send className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats?.totalSent || 0}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Today</CardTitle>
-            <Mail className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats?.todaySent || 0}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Failed</CardTitle>
-            <XCircle className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-destructive">{stats?.totalFailed || 0}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Users Without Resume</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats?.pendingReminders || 0}</div>
-          </CardContent>
-        </Card>
-      </div>
+      <Card>
+        <Tabs value={view} onChange={go} tabs={[
+          { key: "templates", label: "Templates", count: EMAILS.length },
+          { key: "log", label: "Sent log", count: logs.length },
+          { key: "reminders", label: "Reminders" },
+        ]} />
 
-      <Tabs defaultValue="templates" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="templates">Templates</TabsTrigger>
-          <TabsTrigger value="logs">Email Logs</TabsTrigger>
-          <TabsTrigger value="send">Send Test</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="templates" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Email Templates</CardTitle>
-              <CardDescription>Pre-configured email templates for automated campaigns</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {templatesLoading ? (
-                <div className="text-center py-8 text-muted-foreground">Loading templates...</div>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Slug</TableHead>
-                      <TableHead>Category</TableHead>
-                      <TableHead>Subject</TableHead>
-                      <TableHead>Status</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {templates?.map((template) => (
-                      <TableRow key={template.id}>
-                        <TableCell className="font-medium">{template.name}</TableCell>
-                        <TableCell><code className="text-xs bg-muted px-2 py-1 rounded">{template.slug}</code></TableCell>
-                        <TableCell>{getCategoryBadge(template.category)}</TableCell>
-                        <TableCell className="max-w-[300px] truncate">{template.subject}</TableCell>
-                        <TableCell>
-                          {template.is_active ? (
-                            <Badge className="bg-green-500/10 text-green-600">Active</Badge>
-                          ) : (
-                            <Badge variant="secondary">Inactive</Badge>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="logs" className="space-y-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <div>
-                <CardTitle>Email Logs</CardTitle>
-                <CardDescription>Recent email sending activity</CardDescription>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => queryClient.invalidateQueries({ queryKey: ["email-logs"] })}
-              >
-                <RefreshCw className="w-4 h-4 mr-2" />
-                Refresh
-              </Button>
-            </CardHeader>
-            <CardContent>
-              {logsLoading ? (
-                <div className="text-center py-8 text-muted-foreground">Loading logs...</div>
-              ) : logs?.length === 0 ? (
-                <div className="text-center py-8 text-muted-foreground">No emails sent yet</div>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Recipient</TableHead>
-                      <TableHead>Template</TableHead>
-                      <TableHead>Subject</TableHead>
-                      <TableHead>Status</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {logs?.map((log: any) => (
-                      <TableRow key={log.id}>
-                        <TableCell className="text-sm">
-                          {format(new Date(log.created_at), "MMM d, yyyy HH:mm")}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col">
-                            <span className="font-medium">{log.profiles?.full_name || "Unknown"}</span>
-                            <span className="text-xs text-muted-foreground">{log.email_to}</span>
+        {view === "templates" && (
+          <div className="space-y-7 p-4 sm:p-5">
+            {GROUPS.map((g) => {
+              const items = EMAILS.filter((e) => e.group === g);
+              if (!items.length) return null;
+              return (
+                <section key={g}>
+                  <h3 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">{g}</h3>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {items.map((e) => (
+                      <div key={e.slug} className="flex flex-col rounded-2xl border border-border bg-white p-4">
+                        <div className="flex items-start gap-3">
+                          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#FBEDEE] text-brand-red"><Mail className="h-[18px] w-[18px]" /></span>
+                          <div className="min-w-0">
+                            <strong className="block text-[15px] leading-snug text-ink">{e.name}</strong>
+                            <span className="text-[13px] text-muted-foreground">{e.when}</span>
                           </div>
-                        </TableCell>
-                        <TableCell><code className="text-xs bg-muted px-2 py-1 rounded">{log.template_slug}</code></TableCell>
-                        <TableCell className="max-w-[200px] truncate">{log.subject}</TableCell>
-                        <TableCell>{getStatusBadge(log.status)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="send" className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Send Test Email</CardTitle>
-                <CardDescription>Send a test email to verify template rendering</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Email Address</label>
-                  <Input
-                    type="email"
-                    placeholder="test@example.com"
-                    value={testEmail}
-                    onChange={(e) => setTestEmail(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Template</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {templates?.map((template) => (
-                      <Button
-                        key={template.slug}
-                        variant={selectedTemplate === template.slug ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => setSelectedTemplate(template.slug)}
-                        className="justify-start"
-                      >
-                        {template.name}
-                      </Button>
+                        </div>
+                        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                          <Tag tone={AUD_TONE[e.to]}>{e.to}</Tag>
+                          {e.bilingual ? <Tag>SQ + EN</Tag> : e.langs.map((l) => <Tag key={l}>{l}</Tag>)}
+                          {lastSent[e.slug] && <span className="ml-auto text-xs text-muted-foreground">last sent {ago(lastSent[e.slug])}</span>}
+                        </div>
+                        <div className="mt-4 flex gap-2">
+                          <button type="button" className={btnSm} onClick={() => { setLang(e.to === "Admins" ? "en" : "sq"); setOpen(e); }}><Eye className="h-3.5 w-3.5" />Preview</button>
+                          <button type="button" className={btnSm} disabled={sendTest.isPending} onClick={() => sendTest.mutate(e)}>
+                            {sendTest.isPending && sendTest.variables?.slug === e.slug ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}Send me a test
+                          </button>
+                        </div>
+                      </div>
                     ))}
                   </div>
-                </div>
-                <Button
-                  onClick={handleSendTest}
-                  disabled={sendTestMutation.isPending || !testEmail || !selectedTemplate}
-                  className="w-full"
-                >
-                  {sendTestMutation.isPending ? (
-                    <>
-                      <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                      Sending...
-                    </>
-                  ) : (
-                    <>
-                      <Send className="w-4 h-4 mr-2" />
-                      Send Test Email
-                    </>
-                  )}
-                </Button>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Trigger Scheduled Reminders</CardTitle>
-                <CardDescription>Manually run the resume reminder scheduler</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <p className="text-sm text-muted-foreground">
-                  This will check all users without resumes and send appropriate reminder emails
-                  based on when they signed up (Day 3, Day 7, or Day 14 reminders).
-                </p>
-                <div className="bg-muted/50 p-4 rounded-lg space-y-2">
-                  <p className="text-sm"><strong>Day 3:</strong> First gentle reminder</p>
-                  <p className="text-sm"><strong>Day 7:</strong> Re-engagement email</p>
-                  <p className="text-sm"><strong>Day 14:</strong> Final nudge with urgency</p>
-                </div>
-                <Button
-                  onClick={() => triggerRemindersMutation.mutate()}
-                  disabled={triggerRemindersMutation.isPending}
-                  variant="secondary"
-                  className="w-full"
-                >
-                  {triggerRemindersMutation.isPending ? (
-                    <>
-                      <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                      Processing...
-                    </>
-                  ) : (
-                    <>
-                      <Clock className="w-4 h-4 mr-2" />
-                      Run Reminder Scheduler
-                    </>
-                  )}
-                </Button>
-              </CardContent>
-            </Card>
+                </section>
+              );
+            })}
           </div>
-        </TabsContent>
-      </Tabs>
-    </div>
+        )}
+
+        {view === "log" && (
+          <>
+            <FilterBar>
+              <label className={cn(inputCls, "flex flex-[1_1_240px] items-center gap-2")}>
+                <Search className="h-4 w-4 text-muted-foreground" />
+                <input value={logSearch} onChange={(e) => setLogSearch(e.target.value)} placeholder="Search recipient or subject" className="h-full min-w-0 flex-1 bg-transparent outline-none" />
+              </label>
+              <Select value={logTemplate} onValueChange={setLogTemplate}>
+                <SelectTrigger className="h-[38px] w-[210px] rounded-[10px]"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="any">Email: any</SelectItem>{EMAILS.map((e) => <SelectItem key={e.slug} value={e.slug}>{e.name}</SelectItem>)}</SelectContent>
+              </Select>
+              <Select value={logStatus} onValueChange={setLogStatus}>
+                <SelectTrigger className="h-[38px] w-[150px] rounded-[10px]"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="any">Status: any</SelectItem><SelectItem value="sent">Sent</SelectItem><SelectItem value="failed">Failed</SelectItem></SelectContent>
+              </Select>
+            </FilterBar>
+            {logsLoading ? <p className="p-6 text-sm text-muted-foreground">Loading…</p> : shownLogs.length === 0 ? <Empty title="Nothing in the log">Try another filter.</Empty> : (
+              <div className="overflow-x-auto">
+                <table className={tableCls}>
+                  <thead className={theadCls}><tr><th className={th}>Recipient</th><th className={th}>Email</th><th className={cn(th, "hidden lg:table-cell")}>Subject</th><th className={th}>Status</th><th className={cn(th, "text-right")}>When</th></tr></thead>
+                  <tbody>
+                    {shownLogs.slice(0, 150).map((l) => (
+                      <tr key={l.id} className={trCls}>
+                        <td className={cn(td, "max-w-[240px]")}><strong className="block truncate text-ink">{l.profiles?.full_name || l.email_to}</strong>{l.profiles?.full_name && <span className="block truncate text-[13px] text-muted-foreground">{l.email_to}</span>}</td>
+                        <td className={cn(td, "whitespace-nowrap")}>{nameOf(l.template_slug)}</td>
+                        <td className={cn(td, "hidden max-w-[320px] truncate text-muted-foreground lg:table-cell")}>{l.subject}</td>
+                        <td className={td}>{l.status === "sent" ? <Tag tone="green">Sent</Tag> : l.status === "failed" ? <Tag tone="red"><span title={l.error_message ?? ""}>Failed</span></Tag> : <Tag>{l.status}</Tag>}</td>
+                        <td className={cn(td, "whitespace-nowrap text-right text-muted-foreground")}>{ago(l.created_at)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {shownLogs.length > 150 && <p className="border-t border-border px-4 py-3 text-[13px] text-muted-foreground">Showing the latest 150 of {shownLogs.length}.</p>}
+              </div>
+            )}
+          </>
+        )}
+
+        {view === "reminders" && (
+          <div className="grid gap-4 p-4 sm:p-5 lg:grid-cols-[1fr_1.4fr]">
+            <div className="rounded-2xl border border-border p-5">
+              <h3 className="font-display text-lg font-bold text-ink">CV and profile reminders</h3>
+              <p className="mt-1 text-sm text-muted-foreground">Runs on its own every day. Each job seeker gets each reminder at most once.</p>
+              <ol className="mt-4 space-y-2.5 text-sm">
+                {[["Day 3", "CV reminder (day 3)"], ["Day 7", "CV reminder (day 7)"], ["Day 14", "CV reminder (last)"], ["Has a CV", "Finish your profile"], ["Away 30+ days", "We missed you"]].map(([d, n]) => (
+                  <li key={d} className="flex items-center gap-3"><Tag className="min-w-[96px] justify-center">{d}</Tag><span className="text-ink">{n}</span></li>
+                ))}
+              </ol>
+              <button type="button" className={cn(btnPrimary, "mt-5")} disabled={runReminders.isPending} onClick={() => runReminders.mutate()}>
+                {runReminders.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Clock className="h-4 w-4" />}Run reminders now
+              </button>
+            </div>
+            <div className="rounded-2xl border border-border">
+              <CardHead title="Recent reminders" />
+              {reminderLogs.length === 0 ? <Empty title="No reminders sent yet" /> : (
+                <ul>
+                  {reminderLogs.slice(0, 12).map((l) => (
+                    <li key={l.id} className="flex items-center gap-3 border-t border-border px-4 py-2.5 text-sm">
+                      <span className="min-w-0 flex-1 truncate text-ink">{l.profiles?.full_name || l.email_to}</span>
+                      <span className="hidden text-muted-foreground sm:inline">{nameOf(l.template_slug)}</span>
+                      <span className="w-20 text-right text-[13px] text-muted-foreground">{ago(l.created_at)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+      </Card>
+
+      <Sheet open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
+        <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-[720px]">
+          {open && preview && (
+            <>
+              <SheetHeader className="border-b border-border p-5 text-left">
+                <SheetTitle className="font-display text-xl">{open.name}</SheetTitle>
+                <p className="text-[13px] text-muted-foreground">{open.when} · to {open.to.toLowerCase()}</p>
+                <p className="mt-1 truncate text-sm text-ink"><span className="text-muted-foreground">Subject: </span>{preview.subject}</p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {open.switchable && <Seg value={lang} onChange={setLang} options={[{ key: "sq", label: "Shqip" }, { key: "en", label: "English" }]} />}
+                  <button type="button" className={btn} disabled={sendTest.isPending} onClick={() => sendTest.mutate(open)}>
+                    {sendTest.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}Send me a test
+                  </button>
+                </div>
+                {!open.switchable && <p className="mt-2 text-[13px] text-muted-foreground">{open.to === "Admins" ? "Sent in English." : open.bilingual ? "Written in Albanian with English underneath, in one email." : "Sent in Albanian."}</p>}
+              </SheetHeader>
+              <iframe title="Email preview" srcDoc={preview.html} sandbox="allow-popups" className="min-h-0 w-full flex-1 bg-[#F1EFEB]" />
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
+    </AdminPage>
   );
 }

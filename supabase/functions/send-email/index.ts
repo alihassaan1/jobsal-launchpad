@@ -61,6 +61,8 @@ const EYEBROWS: Record<string, [string, string]> = {
   "ad-performance-weekly": ["Raporti javor", "Weekly report"],
   "admin-payment-notification": ["Pagesë e re", "New payment"],
   "employer-unread-reminder": ["Aplikime të palexuara", "Unread applications"],
+  "invoice-created": ["Fatura", "Invoice"],
+  "job-payment-completed": ["Pagesa", "Payment"],
 };
 
 // Alerts to site admins (and the info@ inbox) are sent in English.

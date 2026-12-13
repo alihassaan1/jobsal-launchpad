@@ -59,7 +59,7 @@ const PRODUCT_TYPES = [
   { value: "social_promotion", label: "Social Media Promotion" },
 ];
 
-export default function AdminAds() {
+export default function AdminAds({ section }: { section?: "products" | "campaigns" } = {}) {
   const queryClient = useQueryClient();
   const [isProductDialogOpen, setIsProductDialogOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<AdProduct | null>(null);
@@ -243,10 +243,10 @@ export default function AdminAds() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
+    <div className={section ? "space-y-6" : "p-6 space-y-6"}>
+      {!section && <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold">Ads Management</h1>
-      </div>
+      </div>}
 
       {/* Stats Cards */}
       <div className="grid gap-4 md:grid-cols-4">
@@ -288,11 +288,11 @@ export default function AdminAds() {
         </Card>
       </div>
 
-      <Tabs defaultValue="products" className="space-y-4">
-        <TabsList>
+      <Tabs defaultValue="products" value={section} className="space-y-4">
+        {!section && <TabsList>
           <TabsTrigger value="products">Ad Products</TabsTrigger>
           <TabsTrigger value="campaigns">Campaigns</TabsTrigger>
-        </TabsList>
+        </TabsList>}
 
           <TabsContent value="products" className="space-y-4">
             <div className="flex justify-end">

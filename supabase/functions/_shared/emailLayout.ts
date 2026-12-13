@@ -33,8 +33,10 @@ function safeUrl(v: unknown): string {
 /** Reads the saved social links (cached for 5 minutes per function instance). */
 export async function loadSocialLinks(): Promise<Record<string, string>> {
   if (socialCache && Date.now() - socialCache.at < 5 * 60_000) return socialCache.links;
-  const url = Deno.env.get("SUPABASE_URL");
-  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  // deno-lint-ignore no-explicit-any
+  const env = (globalThis as any).Deno?.env;
+  const url = env?.get("SUPABASE_URL");
+  const key = env?.get("SUPABASE_SERVICE_ROLE_KEY");
   const links: Record<string, string> = {};
   if (url && key) {
     try {
@@ -57,14 +59,18 @@ export async function loadSocialLinks(): Promise<Record<string, string>> {
 
 /** Fills the footer icons and the Facebook box from the saved social links. Unset links are left out. */
 export async function withSocialLinks(html: string): Promise<string> {
-  const links = await loadSocialLinks();
-  const icons = SOCIAL_ORDER.filter(([k]) => links[k]).map(([k, img, label]) =>
+  return fillSocialLinks(html, await loadSocialLinks());
+}
+
+/** Same as withSocialLinks, with the links passed in (used for admin previews in the browser). */
+export function fillSocialLinks(html: string, links: Record<string, string>): string {
+  const icons = SOCIAL_ORDER.filter(([k]) => safeUrl(links[k])).map(([k, img, label]) =>
     `<td style="padding:0 5px;"><a href="${attr(links[k])}" style="text-decoration:none;"><img src="${EMAIL_ASSETS}/${img}.png" width="32" height="32" alt="${label}" style="display:block;width:32px;height:32px;border:0;border-radius:16px;background:#FFFFFF;"></a></td>`
   ).join("");
   let out = html.split(SOCIAL_SLOT).join(icons
     ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 18px;"><tr>${icons}</tr></table>`
     : "");
-  const fb = links.social_facebook;
+  const fb = safeUrl(links.social_facebook);
   if (fb) {
     out = out.split(FACEBOOK_URL_TOKEN).join(attr(fb)).split(FB_BOX_START).join("").split(FB_BOX_END).join("");
   } else {

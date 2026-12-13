@@ -36,13 +36,9 @@ import AdminRevenue from "./pages/AdminRevenue";
 import AdminCompanies from "./pages/AdminCompanies";
 import AdminUsers from "./pages/AdminUsers";
 import AdminSettings from "./pages/AdminSettings";
+import AdminAdsHub from "./pages/AdminAdsHub";
 import AdminJobs from "./pages/AdminJobs";
 import AdminApplications from "./pages/AdminApplications";
-import AdminMarketingAgent from "./pages/AdminMarketingAgent";
-import AdminContentGenerator from "./pages/AdminContentGenerator";
-import AdminAIAgent from "./pages/AdminAIAgent";
-import AdminAIAgentLogs from "./pages/AdminAIAgentLogs";
-import AdminAIAgentAnalytics from "./pages/AdminAIAgentAnalytics";
 import EmployerAnalytics from "./pages/EmployerAnalytics";
 import EmployerSubscription from "./pages/EmployerSubscription";
 import RecommendedJobs from "./pages/RecommendedJobs";
@@ -58,10 +54,6 @@ import CompanyProfile from "./pages/CompanyProfile";
 import EmployerCompanyProfile from "./pages/EmployerCompanyProfile";
 import SetupCompany from "./pages/SetupCompany";
 import NotFound from "./pages/NotFound";
-import AdminAds from "./pages/AdminAds";
-import AdminBanners from "./pages/AdminBanners";
-import AdminAdAnalytics from "./pages/AdminAdAnalytics";
-import AdminPromoCodes from "./pages/AdminPromoCodes";
 import AdminInvoices from "./pages/AdminInvoices";
 import EmployerAds from "./pages/EmployerAds";
 import JobCheckout from "./pages/JobCheckout";
@@ -153,20 +145,15 @@ const App = () => (
               <Route path="applications" element={<AdminApplications />} />
               <Route path="revenue" element={<AdminRevenue />} />
               <Route path="subscriptions" element={<AdminSubscriptions />} />
-              <Route path="marketing-agent" element={<AdminMarketingAgent />} />
-              <Route path="content-generator" element={<AdminContentGenerator />} />
-              <Route path="ai-agent" element={<AdminAIAgent />} />
-              <Route path="ai-agent/logs" element={<AdminAIAgentLogs />} />
-              <Route path="ai-agent/analytics" element={<AdminAIAgentAnalytics />} />
               <Route path="blog" element={<AdminBlog />} />
               <Route path="emails" element={<AdminEmails />} />
               <Route path="documents" element={<Navigate to="/admin/settings?section=documents" replace />} />
               <Route path="templates" element={<Navigate to="/admin/settings?section=cv" replace />} />
               <Route path="resume-builder" element={<Navigate to="/admin/settings?section=cv" replace />} />
-              <Route path="ads" element={<AdminAds />} />
-              <Route path="banners" element={<AdminBanners />} />
-              <Route path="ad-analytics" element={<AdminAdAnalytics />} />
-              <Route path="promo-codes" element={<AdminPromoCodes />} />
+              <Route path="ads" element={<Navigate to="/admin/banners?tab=products" replace />} />
+              <Route path="banners" element={<AdminAdsHub />} />
+              <Route path="ad-analytics" element={<Navigate to="/admin/banners?tab=performance" replace />} />
+              <Route path="promo-codes" element={<Navigate to="/admin/banners?tab=promo" replace />} />
               <Route path="invoices" element={<AdminInvoices />} />
               <Route path="billing-settings" element={<Navigate to="/admin/settings?section=billing" replace />} />
               <Route path="settings" element={<AdminSettings />} />

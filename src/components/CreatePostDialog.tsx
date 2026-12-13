@@ -44,7 +44,7 @@ const CATEGORIES = [
 ];
 
 export function CreatePostDialog({ open, onOpenChange, onSuccess, userId }: CreatePostDialogProps) {
-  const [activeTab, setActiveTab] = useState<"ai" | "manual">("ai");
+  const [activeTab, setActiveTab] = useState<"ai" | "manual">("manual");
   
   // AI Generation State
   const [blogTopic, setBlogTopic] = useState("");
@@ -204,126 +204,13 @@ export function CreatePostDialog({ open, onOpenChange, onSuccess, userId }: Crea
         <DialogHeader>
           <DialogTitle>Create New Blog Post</DialogTitle>
           <DialogDescription>
-            Choose between AI-generated content or manual creation
+            Write the article, add a featured image, then publish when ready.
           </DialogDescription>
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "ai" | "manual")} className="w-full">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="ai" className="gap-2">
-              <Sparkles className="h-4 w-4" />
-              AI Generate
-            </TabsTrigger>
-            <TabsTrigger value="manual" className="gap-2">
-              <FileText className="h-4 w-4" />
-              Manual Create
-            </TabsTrigger>
-          </TabsList>
 
           {/* AI Generation Tab */}
-          <TabsContent value="ai" className="space-y-4 mt-4">
-            <div className="space-y-4">
-              <div>
-                <Label htmlFor="topic">Topic</Label>
-                <Input
-                  id="topic"
-                  placeholder="e.g., Top Skills for Tech Jobs in Albania 2025"
-                  value={blogTopic}
-                  onChange={(e) => setBlogTopic(e.target.value)}
-                  disabled={isGeneratingBlog}
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="keywords">Keywords (comma-separated)</Label>
-                <Input
-                  id="keywords"
-                  placeholder="e.g., tech jobs Albania, programming skills"
-                  value={blogKeywords}
-                  onChange={(e) => setBlogKeywords(e.target.value)}
-                  disabled={isGeneratingBlog}
-                />
-              </div>
-
-              <div className="flex items-center gap-6">
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="facebook"
-                    checked={generateFacebookPost}
-                    onCheckedChange={(checked) => setGenerateFacebookPost(checked as boolean)}
-                    disabled={isGeneratingBlog}
-                  />
-                  <Label htmlFor="facebook" className="flex items-center gap-2 cursor-pointer">
-                    <Facebook className="h-4 w-4 text-blue-600" />
-                    Facebook Post
-                  </Label>
-                </div>
-
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="infographic"
-                    checked={generateInfographic}
-                    onCheckedChange={(checked) => setGenerateInfographic(checked as boolean)}
-                    disabled={isGeneratingBlog}
-                  />
-                  <Label htmlFor="infographic" className="flex items-center gap-2 cursor-pointer">
-                    <Instagram className="h-4 w-4 text-pink-600" />
-                    Generate Infographic
-                  </Label>
-                </div>
-              </div>
-
-              <Button
-                onClick={handleAIGenerate}
-                disabled={isGeneratingBlog || !blogTopic.trim() || !blogKeywords.trim()}
-                className="w-full"
-                size="lg"
-              >
-                {isGeneratingBlog ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Generating...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="mr-2 h-4 w-4" />
-                    Generate Blog Post
-                  </>
-                )}
-              </Button>
-
-              {/* Success Messages */}
-              {generatedBlogSlug && (
-                <Alert className="bg-green-50 border-green-200">
-                  <AlertDescription className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold">✓ Blog post created!</span>
-                      <a
-                        href={`/blog/${generatedBlogSlug}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary hover:underline flex items-center gap-1"
-                      >
-                        View Post <ExternalLink className="h-3 w-3" />
-                      </a>
-                    </div>
-                    {generatedFacebookPost && (
-                      <div className="mt-2 p-2 bg-blue-50 rounded border border-blue-200">
-                        <p className="text-xs font-semibold mb-1">Facebook Post:</p>
-                        <p className="text-sm">{generatedFacebookPost}</p>
-                      </div>
-                    )}
-                    {generatedInfographic && (
-                      <div className="mt-2">
-                        <p className="text-xs font-semibold mb-1">Infographic:</p>
-                        <img src={generatedInfographic} alt="Generated infographic" className="max-w-xs rounded border" />
-                      </div>
-                    )}
-                  </AlertDescription>
-                </Alert>
-              )}
-            </div>
-          </TabsContent>
 
           {/* Manual Creation Tab */}
           <TabsContent value="manual" className="space-y-4 mt-4">
