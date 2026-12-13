@@ -68,7 +68,7 @@ const TYPE: Record<string, [string, string]> = {
 
 function salary(j: Job): string {
   if (!j.is_salary_visible || !j.salary_min) return "";
-  const cur = !j.salary_currency || j.salary_currency === "EUR" ? "€" : `${j.salary_currency} `;
+  const cur = "€"; // salaries are in euros only
   return j.salary_max && j.salary_max !== j.salary_min
     ? `${cur}${j.salary_min.toLocaleString("en-US")}–${j.salary_max.toLocaleString("en-US")}`
     : `${cur}${j.salary_min.toLocaleString("en-US")}`;

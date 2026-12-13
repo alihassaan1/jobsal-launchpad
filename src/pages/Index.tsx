@@ -31,8 +31,7 @@ function timeAgo(dateStr: string, L: (sq: string, en: string) => string) {
 
 function salaryLabel(job: any) {
   if (!job.is_salary_visible || !job.salary_min) return null;
-  const cur = job.salary_currency || "EUR";
-  const sym = cur === "EUR" ? "€" : cur + " ";
+  const sym = "€"; // salaries are shown in euros only
   return job.salary_max && job.salary_max !== job.salary_min
     ? `${sym}${job.salary_min.toLocaleString()}–${job.salary_max.toLocaleString()}`
     : `${sym}${job.salary_min.toLocaleString()}`;

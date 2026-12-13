@@ -414,6 +414,7 @@ const JobForm = ({
         benefits: data.benefits ? data.benefits.split(",").map((b: string) => b.trim()) : [],
         salary_min: data.salary_min ? parseInt(data.salary_min) : null,
         salary_max: data.salary_max ? parseInt(data.salary_max) : null,
+        salary_currency: "EUR", // salaries are in euros only
       };
 
       if (job?.id) {
@@ -533,7 +534,7 @@ const JobForm = ({
 
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <Label htmlFor="salary_min">Min Salary (ALL)</Label>
+          <Label htmlFor="salary_min">Min Salary (€ per month)</Label>
           <Input
             id="salary_min"
             type="number"
@@ -542,7 +543,7 @@ const JobForm = ({
           />
         </div>
         <div>
-          <Label htmlFor="salary_max">Max Salary (ALL)</Label>
+          <Label htmlFor="salary_max">Max Salary (€ per month)</Label>
           <Input
             id="salary_max"
             type="number"

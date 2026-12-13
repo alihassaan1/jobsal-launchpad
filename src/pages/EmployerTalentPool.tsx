@@ -306,7 +306,7 @@ export default function EmployerTalentPool() {
                         {(r.profile_location || (r.desired_locations ?? []).length > 0) && (
                           <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{r.profile_location || (r.desired_locations ?? []).join(", ")}</span>
                         )}
-                        {r.min_salary && <span>≥ {r.salary_currency} {r.min_salary.toLocaleString()}</span>}
+                        {r.min_salary && <span>≥ €{r.min_salary.toLocaleString()}</span>}
                       </div>
                       {(r.top_skills ?? []).length > 0 && (
                         <div className="flex flex-wrap gap-1.5 mt-3">

@@ -387,7 +387,6 @@ export default function AdminAds({ section }: { section?: "products" | "campaign
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="EUR">EUR</SelectItem>
-                            <SelectItem value="ALL">ALL</SelectItem>
                             <SelectItem value="USD">USD</SelectItem>
                           </SelectContent>
                         </Select>

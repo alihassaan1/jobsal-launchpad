@@ -428,7 +428,7 @@ export default function JobsByLocation() {
                           {job.is_salary_visible && (
                             <span className="flex items-center gap-1">
                               <Banknote className="h-4 w-4" />
-                              {formatSalary(job.salary_min, job.salary_max, job.salary_currency)}
+                              {formatSalary(job.salary_min, job.salary_max, "€")}
                             </span>
                           )}
                         </div>

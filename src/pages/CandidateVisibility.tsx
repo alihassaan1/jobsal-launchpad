@@ -210,7 +210,6 @@ export default function CandidateVisibility() {
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="EUR">EUR</SelectItem>
-                    <SelectItem value="ALL">ALL</SelectItem>
                     <SelectItem value="USD">USD</SelectItem>
                   </SelectContent>
                 </Select>

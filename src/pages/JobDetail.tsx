@@ -171,7 +171,7 @@ const JobDetail = () => {
   };
 
   const salaryLabel = job && job.is_salary_visible && job.salary_min
-    ? `${job.salary_currency === "EUR" ? "€" : (job.salary_currency || "€") + " "}${job.salary_min.toLocaleString()}${job.salary_max && job.salary_max !== job.salary_min ? `–${job.salary_max.toLocaleString()}` : ""}`
+    ? `€${job.salary_min.toLocaleString()}${job.salary_max && job.salary_max !== job.salary_min ? `–${job.salary_max.toLocaleString()}` : ""}`
     : null;
 
   if (isLoading) {
@@ -222,7 +222,7 @@ const JobDetail = () => {
             hiringOrganization: { "@type": "Organization", name: job.companies?.name, logo: job.companies?.logo_url },
             jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: job.location, addressCountry: "AL" } },
             baseSalary: job.salary_min && job.salary_max
-              ? { "@type": "MonetaryAmount", currency: job.salary_currency, value: { "@type": "QuantitativeValue", minValue: job.salary_min, maxValue: job.salary_max, unitText: "YEAR" } }
+              ? { "@type": "MonetaryAmount", currency: "EUR", value: { "@type": "QuantitativeValue", minValue: job.salary_min, maxValue: job.salary_max, unitText: "YEAR" } }
               : undefined,
           })}
         </script>

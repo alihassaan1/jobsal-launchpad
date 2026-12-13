@@ -96,7 +96,7 @@ const Jobs = () => {
 
   const formatSalary = (job: any) => {
     if (!job.is_salary_visible || !job.salary_min) return null;
-    const cur = job.salary_currency === "EUR" ? "€" : (job.salary_currency ? job.salary_currency + " " : "€");
+    const cur = "€"; // salaries are shown in euros only
     return job.salary_max && job.salary_max !== job.salary_min
       ? `${cur}${job.salary_min.toLocaleString()}–${job.salary_max.toLocaleString()} ${L("/ muaj", "/ month")}`
       : `${cur}${job.salary_min.toLocaleString()} ${L("/ muaj", "/ month")}`;
