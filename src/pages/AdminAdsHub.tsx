@@ -50,7 +50,7 @@ export default function AdminAdsHub({ initial = "banners" }: { initial?: Tab }) 
       )}
       {tab === "banners" && empty === BANNER_PLACEMENTS.length && <p className="-mt-2 text-[13px] text-muted-foreground">All {empty} banner spaces are empty right now.</p>}
       <Card className="overflow-visible">
-        <Tabs<Tab> value={tab} onChange={(t) => setParams(t === "banners" ? {} : { tab: t })} tabs={TABS} />
+        <Tabs value={tab} onChange={(t) => setParams(t === "banners" ? {} : { tab: t })} tabs={TABS} />
         <div className="p-4 sm:p-5">
           {tab === "banners" && <AdminBanners embedded />}
           {tab === "products" && <AdminAds section="products" />}

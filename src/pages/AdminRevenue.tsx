@@ -98,7 +98,7 @@ export default function AdminRevenue() {
     <AdminPage>
       <PageHeader title="Payments" sub="Money received through PayPal. Test payments are kept apart."
         actions={<>
-          <Seg<Env> value={env} onChange={setEnv} options={[{ key: "live", label: "Live" }, { key: "sandbox", label: "Test (sandbox)" }]} />
+          <Seg value={env} onChange={setEnv} options={[{ key: "live", label: "Live" }, { key: "sandbox", label: "Test (sandbox)" }]} />
           <button type="button" className={btn} onClick={exportCsv}><Download className="h-4 w-4" />Export CSV</button>
         </>} />
       <StatGrid>
@@ -135,7 +135,7 @@ export default function AdminRevenue() {
 
       <Card>
         <CardHead title="All payments" className="pb-1" />
-        <Tabs<View> value={view} onChange={setView} tabs={[
+        <Tabs value={view} onChange={setView} tabs={[
           { key: "all", label: "All", count: counts.all }, { key: "paid", label: "Paid", count: counts.paid },
           { key: "open", label: "Checkout not finished", count: counts.open }, { key: "failed", label: "Failed or refunded", count: counts.failed },
         ]} />

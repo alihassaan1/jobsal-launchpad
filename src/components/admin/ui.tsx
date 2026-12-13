@@ -53,7 +53,7 @@ export function CardHead({ title, right, className }: { title: ReactNode; right?
   );
 }
 
-export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { key: T; label: string; count?: number | null }[]; value: T; onChange: (v: T) => void }) {
+export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { key: NoInfer<T>; label: string; count?: number | null }[]; value: T; onChange: (v: NoInfer<T>) => void }) {
   return (
     <nav className="flex gap-1 overflow-x-auto border-b border-border px-2 [scrollbar-width:none]">
       {tabs.map((t) => (
@@ -163,7 +163,7 @@ export const btn = "inline-flex h-10 items-center gap-2 whitespace-nowrap rounde
 export const btnPrimary = "inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-[10px] bg-ink px-4 text-sm font-semibold text-white hover:bg-ink/90 disabled:opacity-50";
 export const btnSm = "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-white px-3 text-[13px] font-semibold text-ink hover:border-[#CFCBC4] disabled:opacity-50";
 
-export function Seg<T extends string>({ value, options, onChange }: { value: T; options: { key: T; label: string }[]; onChange: (v: T) => void }) {
+export function Seg<T extends string>({ value, options, onChange }: { value: T; options: { key: NoInfer<T>; label: string }[]; onChange: (v: NoInfer<T>) => void }) {
   return (
     <span className="inline-flex rounded-xl border border-border bg-white p-[3px]">
       {options.map((o) => (

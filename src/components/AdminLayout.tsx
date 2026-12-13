@@ -167,7 +167,7 @@ function Slide({ open, children }: { open: boolean; children: React.ReactNode })
         "grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none",
         open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
       )}
-      inert={open ? undefined : ""}
+      {...(open ? {} : { inert: "" })}
     >
       <div className="min-h-0 overflow-hidden">{children}</div>
     </div>

@@ -8,7 +8,6 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -504,7 +503,7 @@ export default function AdminInvoices() {
       </StatGrid>
 
       <Card>
-        <Tabs<InvView> value={view} onChange={setView} tabs={[
+        <Tabs value={view} onChange={setView} tabs={[
           { key: "all", label: "All", count: (invoices || []).length }, { key: "unpaid", label: "Unpaid", count: unpaidList.length },
           { key: "paid", label: "Paid", count: (invoices || []).filter((i) => i.status === "paid").length },
           { key: "void", label: "Void or cancelled", count: voidList.length }, { key: "draft", label: "Drafts", count: (invoices || []).filter((i) => i.status === "draft").length },

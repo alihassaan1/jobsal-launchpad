@@ -353,7 +353,7 @@ export default function AdminCompanies() {
       </StatGrid>
 
       <Card>
-        <Tabs<View> value={filter} onChange={setFilter} tabs={[
+        <Tabs value={filter} onChange={setFilter} tabs={[
           { key: "all", label: "All", count: counts.all }, { key: "unverified", label: "To verify", count: counts.unverified },
           { key: "verified", label: "Verified", count: counts.verified }, { key: "package", label: "With a package", count: counts.package },
           { key: "draft", label: "Drafts", count: counts.draft }, { key: "missing", label: "Employers without a company", count: counts.missing },

@@ -135,7 +135,7 @@ export default function AdminJobs() {
       </StatGrid>
 
       <Card>
-        <Tabs<View> value={view} onChange={setView} tabs={[
+        <Tabs value={view} onChange={setView} tabs={[
           { key: "live", label: "Live", count: counts.live }, { key: "featured", label: "Featured", count: counts.featured },
           { key: "ending", label: "Ending soon", count: counts.ending }, { key: "off", label: "Paused or ended", count: counts.off }, { key: "all", label: "All", count: counts.all },
         ]} />
