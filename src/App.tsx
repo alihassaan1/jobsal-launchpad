@@ -38,8 +38,6 @@ import AdminUsers from "./pages/AdminUsers";
 import AdminSettings from "./pages/AdminSettings";
 import AdminJobs from "./pages/AdminJobs";
 import AdminApplications from "./pages/AdminApplications";
-import AdminTemplates from "./pages/AdminTemplates";
-import AdminResumeBuilder from "./pages/AdminResumeBuilder";
 import AdminMarketingAgent from "./pages/AdminMarketingAgent";
 import AdminContentGenerator from "./pages/AdminContentGenerator";
 import AdminAIAgent from "./pages/AdminAIAgent";
@@ -54,7 +52,6 @@ import Blog from "./pages/Blog";
 import BlogPost from "./pages/BlogPost";
 import AdminBlog from "./pages/AdminBlog";
 import AdminEmails from "./pages/AdminEmails";
-import AdminDocuments from "./pages/AdminDocuments";
 
 import Companies from "./pages/Companies";
 import CompanyProfile from "./pages/CompanyProfile";
@@ -66,7 +63,6 @@ import AdminBanners from "./pages/AdminBanners";
 import AdminAdAnalytics from "./pages/AdminAdAnalytics";
 import AdminPromoCodes from "./pages/AdminPromoCodes";
 import AdminInvoices from "./pages/AdminInvoices";
-import AdminBillingSettings from "./pages/AdminBillingSettings";
 import EmployerAds from "./pages/EmployerAds";
 import JobCheckout from "./pages/JobCheckout";
 import SubscribePackage from "./pages/SubscribePackage";
@@ -164,15 +160,15 @@ const App = () => (
               <Route path="ai-agent/analytics" element={<AdminAIAgentAnalytics />} />
               <Route path="blog" element={<AdminBlog />} />
               <Route path="emails" element={<AdminEmails />} />
-              <Route path="documents" element={<AdminDocuments />} />
-              <Route path="templates" element={<AdminTemplates />} />
-              <Route path="resume-builder" element={<AdminResumeBuilder />} />
+              <Route path="documents" element={<Navigate to="/admin/settings?section=documents" replace />} />
+              <Route path="templates" element={<Navigate to="/admin/settings?section=cv" replace />} />
+              <Route path="resume-builder" element={<Navigate to="/admin/settings?section=cv" replace />} />
               <Route path="ads" element={<AdminAds />} />
               <Route path="banners" element={<AdminBanners />} />
               <Route path="ad-analytics" element={<AdminAdAnalytics />} />
               <Route path="promo-codes" element={<AdminPromoCodes />} />
               <Route path="invoices" element={<AdminInvoices />} />
-              <Route path="billing-settings" element={<AdminBillingSettings />} />
+              <Route path="billing-settings" element={<Navigate to="/admin/settings?section=billing" replace />} />
               <Route path="settings" element={<AdminSettings />} />
             </Route>
             {publicRoutes("")}

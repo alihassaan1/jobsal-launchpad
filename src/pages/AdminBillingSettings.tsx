@@ -103,8 +103,8 @@ export default function AdminBillingSettings() {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold">Billing Settings</h1>
-          <p className="text-muted-foreground">Configure invoicing, tax rates, and payment settings</p>
+          <h2 className="font-display text-2xl font-bold text-ink">Billing details</h2>
+          <p className="text-muted-foreground">The seller details, numbering and tax rules printed on every invoice.</p>
         </div>
         <Button 
           onClick={() => updateSettingsMutation.mutate()} 

@@ -136,9 +136,9 @@ export default function AdminResumeBuilder() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">AI Resume Builder</h1>
+        <h2 className="font-display text-2xl font-bold text-ink">CV builder</h2>
         <p className="text-muted-foreground mt-2">
           Control the AI features, model and usage limits of the resume builder.
         </p>

@@ -6,14 +6,13 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   LayoutDashboard, BarChart3, Users, Building2, Briefcase, ClipboardList, DollarSign, Package, FileText,
-  Megaphone, PenLine, Mail, Bot, Settings, LogOut, Search, ExternalLink, Menu, ChevronDown, Store, Wallet, TrendingUp, SlidersHorizontal,
+  Megaphone, PenLine, Mail, Bot, Settings, LogOut, ExternalLink, Menu, ChevronDown, Store, Wallet, TrendingUp, SlidersHorizontal,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { AdminLanguageProvider } from "@/contexts/LanguageContext";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import AdminSearch from "@/components/admin/AdminSearch";
 import { cn } from "@/lib/utils";
 
 type Icon = React.ComponentType<{ className?: string }>;
@@ -36,10 +35,7 @@ const NAV: NavGroup[] = [
   { label: "Money", icon: Wallet, items: [
     { title: "Payments", url: "/admin/revenue", icon: DollarSign },
     { title: "Packages & offers", url: "/admin/subscriptions", icon: Package },
-    { title: "Invoices", url: "/admin/invoices", icon: FileText, sub: [
-      { title: "All invoices", url: "/admin/invoices" },
-      { title: "Billing settings", url: "/admin/billing-settings" },
-    ] },
+    { title: "Invoices", url: "/admin/invoices", icon: FileText },
     { title: "Ads & banners", url: "/admin/banners", icon: Megaphone, sub: [
       { title: "Banners", url: "/admin/banners" },
       { title: "Ad products", url: "/admin/ads" },
@@ -63,12 +59,7 @@ const NAV: NavGroup[] = [
     ] },
   ] },
   { label: "System", icon: SlidersHorizontal, items: [
-    { title: "Settings", url: "/admin/settings", icon: Settings, sub: [
-      { title: "System settings", url: "/admin/settings" },
-      { title: "CV builder", url: "/admin/resume-builder" },
-      { title: "Documents", url: "/admin/documents" },
-      { title: "Templates", url: "/admin/templates" },
-    ] },
+    { title: "Settings", url: "/admin/settings", icon: Settings },
   ] },
 ];
 
@@ -212,7 +203,6 @@ export default function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   // Wait for both auth session AND role lookup before deciding.
   const roleResolving = !!user && userRole === null;
 
@@ -227,17 +217,6 @@ export default function AdminLayout() {
       toast.error("Access denied");
     }
   }, [loading, roleResolving, user, userRole, navigate]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setSearchOpen((o) => !o);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
 
   if (loading || roleResolving) return null;
   if (!user || userRole !== "admin") return null;
@@ -264,15 +243,6 @@ export default function AdminLayout() {
           <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-paper/90 px-4 backdrop-blur sm:px-8">
             <button type="button" onClick={() => setMenuOpen(true)} aria-label="Open menu" className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-border bg-white lg:hidden">
               <Menu className="h-5 w-5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              className="flex h-10 max-w-[480px] flex-1 items-center gap-2.5 rounded-[10px] border border-border bg-white px-3 text-left text-sm text-muted-foreground hover:border-[#CFCBC4]"
-            >
-              <Search className="h-4 w-4 shrink-0" />
-              <span className="truncate">Search users, companies, jobs, invoices</span>
-              <span className="ml-auto hidden rounded-md bg-[#F1EFEB] px-2 py-0.5 text-xs font-semibold text-ink-soft sm:inline">Ctrl K</span>
             </button>
             <span className="flex-1" />
             <a href="/" target="_blank" rel="noreferrer" className="hidden items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink sm:flex">
@@ -302,7 +272,6 @@ export default function AdminLayout() {
           </main>
         </div>
       </div>
-      <AdminSearch open={searchOpen} onOpenChange={setSearchOpen} />
     </AdminLanguageProvider>
   );
 }

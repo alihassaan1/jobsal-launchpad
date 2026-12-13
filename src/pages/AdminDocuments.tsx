@@ -123,7 +123,7 @@ const AdminDocuments = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold mb-1">Documents</h1>
+        <h2 className="font-display text-2xl font-bold text-ink mb-1">Documents</h2>
         <p className="text-muted-foreground">Candidate certifications, cover letters and experience letters.</p>
       </div>
 

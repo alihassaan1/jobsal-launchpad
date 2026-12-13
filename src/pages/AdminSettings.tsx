@@ -1,395 +1,130 @@
-import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { toast } from "sonner";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { Mail, CreditCard, Palette, Globe, FileText, Share2 } from "lucide-react";
+import { Globe, Landmark, FileText, FolderOpen, Facebook, Instagram, Linkedin, Twitter, Youtube, Music2 } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { cn } from "@/lib/utils";
+import AdminBillingSettings from "./AdminBillingSettings";
+import AdminResumeBuilder from "./AdminResumeBuilder";
+import AdminDocuments from "./AdminDocuments";
 
-export default function AdminSettings() {
-  const [settings, setSettings] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(true);
+// Only settings that something on the site actually reads live here.
+const SECTIONS = [
+  { key: "general", label: "General & social", icon: Globe },
+  { key: "billing", label: "Billing details", icon: Landmark },
+  { key: "cv", label: "CV builder", icon: FileText },
+  { key: "documents", label: "Documents", icon: FolderOpen },
+] as const;
+type SectionKey = (typeof SECTIONS)[number]["key"];
+
+const SOCIAL = [
+  { key: "social_facebook", label: "Facebook", Icon: Facebook, placeholder: "https://www.facebook.com/…" },
+  { key: "social_instagram", label: "Instagram", Icon: Instagram, placeholder: "https://www.instagram.com/…" },
+  { key: "social_linkedin", label: "LinkedIn", Icon: Linkedin, placeholder: "https://www.linkedin.com/company/…" },
+  { key: "social_twitter", label: "X", Icon: Twitter, placeholder: "https://x.com/…" },
+  { key: "social_youtube", label: "YouTube", Icon: Youtube, placeholder: "https://www.youtube.com/@…" },
+  { key: "social_tiktok", label: "TikTok", Icon: Music2, placeholder: "https://www.tiktok.com/@…" },
+] as const;
+
+function SocialLinks() {
   const queryClient = useQueryClient();
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    fetchSettings();
+    supabase.from("admin_settings").select("key,value").like("key", "social_%").then(({ data }) => {
+      const map: Record<string, string> = {};
+      (data ?? []).forEach((r: { key: string; value: unknown }) => { map[r.key] = typeof r.value === "string" ? r.value : ""; });
+      setValues(map);
+      setLoading(false);
+    });
   }, []);
 
-  const fetchSettings = async () => {
-    const { data, error } = await supabase
-      .from('admin_settings')
-      .select('*');
-
-    if (!error && data) {
-      const settingsMap = data.reduce((acc, setting) => {
-        acc[setting.key] = setting.value || '';
-        return acc;
-      }, {} as Record<string, string>);
-      setSettings(settingsMap);
-    }
-    setLoading(false);
+  const save = async () => {
+    const bad = SOCIAL.find(({ key }) => (values[key] || "").trim() && !/^https:\/\/\S+$/i.test((values[key] || "").trim()));
+    if (bad) { toast.error(`${bad.label}: use a full address starting with https://`); return; }
+    setSaving(true);
+    const rows = SOCIAL.map(({ key }) => ({ key, value: (values[key] || "").trim() }));
+    const { error } = await supabase.from("admin_settings").upsert(rows, { onConflict: "key" });
+    setSaving(false);
+    if (error) { toast.error("Could not save the social links"); return; }
+    queryClient.invalidateQueries({ queryKey: ["social-links"] });
+    toast.success("Social links saved");
   };
-
-  const updateSetting = async (key: string, value: string, description?: string) => {
-    const { error } = await supabase
-      .from('admin_settings')
-      .upsert({ 
-        key, 
-        value,
-        description: description || null
-      }, { onConflict: 'key' });
-
-    if (error) {
-      toast.error(`Failed to update ${key}`);
-      return false;
-    }
-    return true;
-  };
-
-  const handleSaveSection = async (section: string, keys: string[]) => {
-    // Social links are used as-is in the site footer, the Facebook cards and every email.
-    const badLink = keys.find((k) => k.startsWith('social_') && (settings[k] || '').trim() && !/^https:\/\/\S+$/i.test((settings[k] || '').trim()));
-    if (badLink) {
-      toast.error('Social links must be full addresses starting with https://');
-      return;
-    }
-    let success = true;
-    for (const key of keys) {
-      const result = await updateSetting(key, settings[key] || '');
-      if (!result) success = false;
-    }
-    
-    if (success) {
-      if (keys.some((k) => k.startsWith('social_'))) queryClient.invalidateQueries({ queryKey: ['social-links'] });
-      toast.success(`${section} settings saved successfully`);
-    }
-  };
-
-  const handleInputChange = (key: string, value: string) => {
-    setSettings(prev => ({ ...prev, [key]: value }));
-  };
-
-  if (loading) {
-    return <div className="p-6">Loading settings...</div>;
-  }
 
   return (
-    <div className="p-6 space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">System Settings</h1>
-        <p className="text-muted-foreground mt-1">Configure global platform settings</p>
+    <section className="rounded-[18px] border border-border bg-white p-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 className="font-display text-xl font-bold text-ink">Social links</h2>
+          <p className="mt-1 max-w-[560px] text-sm text-muted-foreground">
+            Used everywhere: the site footer, the Facebook follow cards and the footer of every email. Leave one empty to hide it. Emails pick up a change within 5 minutes.
+          </p>
+        </div>
+        <button type="button" onClick={save} disabled={saving || loading} className="h-10 rounded-[10px] bg-ink px-5 text-sm font-semibold text-white disabled:opacity-50">
+          {saving ? "Saving…" : "Save"}
+        </button>
       </div>
+      <div className="mt-6 grid gap-4 md:grid-cols-2">
+        {SOCIAL.map(({ key, label, Icon, placeholder }) => (
+          <label key={key} className="flex flex-col gap-1.5 text-[13px] font-semibold text-ink">
+            {label}
+            <span className="flex h-11 items-center gap-2.5 rounded-[10px] border border-border bg-white px-3 focus-within:border-ink">
+              <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <input
+                type="url"
+                inputMode="url"
+                value={values[key] ?? ""}
+                disabled={loading}
+                onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))}
+                placeholder={placeholder}
+                className="h-full min-w-0 flex-1 bg-transparent text-sm font-normal outline-none placeholder:text-muted-foreground/70"
+              />
+            </span>
+          </label>
+        ))}
+      </div>
+    </section>
+  );
+}
 
-      <Tabs defaultValue="email" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="email">
-            <Mail className="mr-2 h-4 w-4" />
-            Email
-          </TabsTrigger>
-          <TabsTrigger value="payment">
-            <CreditCard className="mr-2 h-4 w-4" />
-            Payment
-          </TabsTrigger>
-          <TabsTrigger value="theme">
-            <Palette className="mr-2 h-4 w-4" />
-            Theme
-          </TabsTrigger>
-          <TabsTrigger value="analytics">
-            <Globe className="mr-2 h-4 w-4" />
-            Analytics
-          </TabsTrigger>
-          <TabsTrigger value="seo">
-            <Globe className="mr-2 h-4 w-4" />
-            SEO
-          </TabsTrigger>
-          <TabsTrigger value="legal">
-            <FileText className="mr-2 h-4 w-4" />
-            Legal
-          </TabsTrigger>
-          <TabsTrigger value="social">
-            <Share2 className="mr-2 h-4 w-4" />
-            Social
-          </TabsTrigger>
-        </TabsList>
+export default function AdminSettings() {
+  const [params, setParams] = useSearchParams();
+  const section = (SECTIONS.find((s) => s.key === params.get("section"))?.key ?? "general") as SectionKey;
 
-        {/* Email Settings */}
-        <TabsContent value="email">
-          <Card>
-            <CardHeader>
-              <CardTitle>Email Configuration</CardTitle>
-              <CardDescription>Configure email service settings</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="smtp_host">SMTP Host</Label>
-                <Input
-                  id="smtp_host"
-                  value={settings.smtp_host || ''}
-                  onChange={(e) => handleInputChange('smtp_host', e.target.value)}
-                  placeholder="smtp.example.com"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="smtp_port">SMTP Port</Label>
-                <Input
-                  id="smtp_port"
-                  value={settings.smtp_port || ''}
-                  onChange={(e) => handleInputChange('smtp_port', e.target.value)}
-                  placeholder="587"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="from_email">From Email</Label>
-                <Input
-                  id="from_email"
-                  type="email"
-                  value={settings.from_email || ''}
-                  onChange={(e) => handleInputChange('from_email', e.target.value)}
-                  placeholder="noreply@jobs.al"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="support_email">Support Email</Label>
-                <Input
-                  id="support_email"
-                  type="email"
-                  value={settings.support_email || ''}
-                  onChange={(e) => handleInputChange('support_email', e.target.value)}
-                  placeholder="support@jobs.al"
-                />
-              </div>
-              <Button onClick={() => handleSaveSection('Email', ['smtp_host', 'smtp_port', 'from_email', 'support_email'])}>
-                Save Email Settings
-              </Button>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* Payment Settings */}
-        <TabsContent value="payment">
-          <Card>
-            <CardHeader>
-              <CardTitle>Payment Gateway</CardTitle>
-              <CardDescription>Configure Stripe or other payment settings</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="stripe_publishable_key">Stripe Publishable Key</Label>
-                <Input
-                  id="stripe_publishable_key"
-                  value={settings.stripe_publishable_key || ''}
-                  onChange={(e) => handleInputChange('stripe_publishable_key', e.target.value)}
-                  placeholder="pk_live_..."
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="currency">Default Currency</Label>
-                <Input
-                  id="currency"
-                  value={settings.currency || 'EUR'}
-                  onChange={(e) => handleInputChange('currency', e.target.value)}
-                  placeholder="EUR"
-                />
-              </div>
-              <Button onClick={() => handleSaveSection('Payment', ['stripe_publishable_key', 'currency'])}>
-                Save Payment Settings
-              </Button>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* Theme Settings */}
-        <TabsContent value="theme">
-          <Card>
-            <CardHeader>
-              <CardTitle>Theme & Branding</CardTitle>
-              <CardDescription>Customize the look and feel</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="primary_color">Primary Color</Label>
-                <Input
-                  id="primary_color"
-                  type="color"
-                  value={settings.primary_color || '#0066ff'}
-                  onChange={(e) => handleInputChange('primary_color', e.target.value)}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="site_logo">Site Logo URL</Label>
-                <Input
-                  id="site_logo"
-                  value={settings.site_logo || ''}
-                  onChange={(e) => handleInputChange('site_logo', e.target.value)}
-                  placeholder="https://example.com/logo.png"
-                />
-              </div>
-              <Button onClick={() => handleSaveSection('Theme', ['primary_color', 'site_logo'])}>
-                Save Theme Settings
-              </Button>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* Analytics Settings */}
-        <TabsContent value="analytics">
-          <Card>
-            <CardHeader>
-              <CardTitle>Google Analytics</CardTitle>
-              <CardDescription>Configure Google Analytics tracking</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="ga_measurement_id">Measurement ID</Label>
-                <Input
-                  id="ga_measurement_id"
-                  value={settings.ga_measurement_id || ''}
-                  onChange={(e) => handleInputChange('ga_measurement_id', e.target.value)}
-                  placeholder="G-XXXXXXXXXX"
-                />
-                <p className="text-xs text-muted-foreground">Current: G-Z5KWC604KL (configured in index.html)</p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="ga_enabled">Tracking Status</Label>
-                <div className="flex items-center gap-2">
-                  <Input
-                    id="ga_enabled"
-                    value={settings.ga_enabled || 'true'}
-                    onChange={(e) => handleInputChange('ga_enabled', e.target.value)}
-                    placeholder="true or false"
-                  />
-                </div>
-              </div>
-              <Button onClick={() => handleSaveSection('Analytics', ['ga_measurement_id', 'ga_enabled'])}>
-                Save Analytics Settings
-              </Button>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* SEO Settings */}
-        <TabsContent value="seo">
-          <Card>
-            <CardHeader>
-              <CardTitle>SEO Configuration</CardTitle>
-              <CardDescription>Global SEO defaults</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="meta_title">Default Meta Title</Label>
-                <Input
-                  id="meta_title"
-                  value={settings.meta_title || ''}
-                  onChange={(e) => handleInputChange('meta_title', e.target.value)}
-                  placeholder="Jobs.al - Find Your Dream Job in Albania"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="meta_description">Default Meta Description</Label>
-                <Textarea
-                  id="meta_description"
-                  value={settings.meta_description || ''}
-                  onChange={(e) => handleInputChange('meta_description', e.target.value)}
-                  placeholder="Albania's leading job portal..."
-                  rows={3}
-                />
-              </div>
-              <Button onClick={() => handleSaveSection('SEO', ['meta_title', 'meta_description'])}>
-                Save SEO Settings
-              </Button>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* Legal Settings */}
-        <TabsContent value="legal">
-          <Card>
-            <CardHeader>
-              <CardTitle>Legal & Contact</CardTitle>
-              <CardDescription>Terms of Service and contact information</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="terms_url">Terms of Service URL</Label>
-                <Input
-                  id="terms_url"
-                  value={settings.terms_url || ''}
-                  onChange={(e) => handleInputChange('terms_url', e.target.value)}
-                  placeholder="https://jobs.al/terms"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="privacy_url">Privacy Policy URL</Label>
-                <Input
-                  id="privacy_url"
-                  value={settings.privacy_url || ''}
-                  onChange={(e) => handleInputChange('privacy_url', e.target.value)}
-                  placeholder="https://jobs.al/privacy"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="contact_phone">Contact Phone</Label>
-                <Input
-                  id="contact_phone"
-                  value={settings.contact_phone || ''}
-                  onChange={(e) => handleInputChange('contact_phone', e.target.value)}
-                  placeholder="+355 XX XXX XXX"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="whatsapp_number">WhatsApp Number</Label>
-                <Input
-                  id="whatsapp_number"
-                  value={settings.whatsapp_number || ''}
-                  onChange={(e) => handleInputChange('whatsapp_number', e.target.value)}
-                  placeholder="+355 XX XXX XXX"
-                />
-              </div>
-              <Button onClick={() => handleSaveSection('Legal', ['terms_url', 'privacy_url', 'contact_phone', 'whatsapp_number'])}>
-                Save Legal Settings
-              </Button>
-            </CardContent>
-          </Card>
-        </TabsContent>
-        {/* Social Media Settings */}
-        <TabsContent value="social">
-          <Card>
-            <CardHeader>
-              <CardTitle>Social Media Links</CardTitle>
-              <CardDescription>Used everywhere: the site footer, the Facebook follow cards and the footer of every email. Leave one blank to hide it. Emails pick up a change within 5 minutes.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {[
-                { key: 'social_facebook', label: 'Facebook URL', placeholder: 'https://facebook.com/jobs.al' },
-                { key: 'social_instagram', label: 'Instagram URL', placeholder: 'https://instagram.com/jobs.al' },
-                { key: 'social_linkedin', label: 'LinkedIn URL', placeholder: 'https://linkedin.com/company/jobs-al' },
-                { key: 'social_twitter', label: 'X / Twitter URL', placeholder: 'https://x.com/jobsal' },
-                { key: 'social_youtube', label: 'YouTube URL', placeholder: 'https://youtube.com/@jobsal' },
-                { key: 'social_tiktok', label: 'TikTok URL', placeholder: 'https://tiktok.com/@jobs.al' },
-              ].map((f) => (
-                <div key={f.key} className="space-y-2">
-                  <Label htmlFor={f.key}>{f.label}</Label>
-                  <Input
-                    id={f.key}
-                    type="url"
-                    value={settings[f.key] || ''}
-                    onChange={(e) => handleInputChange(f.key, e.target.value)}
-                    placeholder={f.placeholder}
-                  />
-                </div>
-              ))}
-              <Button onClick={() => handleSaveSection('Social', ['social_facebook', 'social_instagram', 'social_linkedin', 'social_twitter', 'social_youtube', 'social_tiktok'])}>
-                Save Social Links
-              </Button>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-      </Tabs>
+  return (
+    <div className="mx-auto flex max-w-[1240px] flex-col gap-6 px-4 pb-12 pt-7 sm:px-8">
+      <div>
+        <h1 className="font-display text-[38px] font-bold leading-tight tracking-[-0.8px] text-ink">Settings</h1>
+        <p className="mt-1.5 text-[15px] text-muted-foreground">Settings that change how jobs.al works.</p>
+      </div>
+      <div className="grid items-start gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <nav aria-label="Settings sections" className="flex gap-1 overflow-x-auto rounded-[18px] border border-border bg-white p-2 lg:sticky lg:top-20 lg:flex-col">
+          {SECTIONS.map(({ key, label, icon: Icon }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setParams(key === "general" ? {} : { section: key })}
+              aria-current={section === key ? "page" : undefined}
+              className={cn(
+                "flex min-h-10 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-[10px] px-3 text-left text-sm transition-colors",
+                section === key ? "bg-[#F1EFEB] font-semibold text-ink" : "font-medium text-[#33373F] hover:bg-[#F7F6F3]",
+              )}
+            >
+              <Icon className="h-4 w-4" />
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className="min-w-0">
+          {section === "general" && <SocialLinks />}
+          {section === "billing" && <AdminBillingSettings />}
+          {section === "cv" && <AdminResumeBuilder />}
+          {section === "documents" && <AdminDocuments />}
+        </div>
+      </div>
     </div>
   );
 }

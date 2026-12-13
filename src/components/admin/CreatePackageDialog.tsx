@@ -81,7 +81,7 @@ export default function CreatePackageDialog({ companies }: { companies: Company[
   }
 
   return <Dialog open={open} onOpenChange={value => { if (!busy) { setOpen(value); setError(""); } }}>
-    <Button onClick={() => setOpen(true)}><Plus className="mr-2 h-4 w-4" />Create package</Button>
+    <Button onClick={() => setOpen(true)} className="bg-ink hover:bg-ink/90"><Plus className="mr-2 h-4 w-4" />Create an offer</Button>
     <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
       <DialogHeader><DialogTitle>Create package</DialogTitle><DialogDescription>Private quotation for one employer. Payment is collected through PayPal.</DialogDescription></DialogHeader>
       <form onSubmit={createPackage} className="space-y-5">

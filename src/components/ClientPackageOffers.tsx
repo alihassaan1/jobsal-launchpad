@@ -23,7 +23,7 @@ export default function ClientPackageOffers({ admin = false }: { admin?: boolean
     queryKey: ["client-package-offers", user?.id, admin],
     enabled: !!user && (!admin || userRole === "admin"),
     queryFn: async () => {
-      let query = supabase.from("client_package_offers").select("*").order("created_at", { ascending: false });
+      let query = supabase.from("client_package_offers").select("*").neq("status", "revoked").order("created_at", { ascending: false });
       // Employer view: only packages of companies this user owns or belongs to.
       // Access rules let admins read every row, so scope explicitly here.
       if (!admin) {
