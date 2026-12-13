@@ -1,47 +1,32 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Link } from "@/lib/router";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Search, CheckCircle, Star, Ban, Eye, Building2, Plus, Loader2 } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Search, Check, Plus, Loader2, Download, X, MoreHorizontal, ExternalLink, ClipboardList, ShieldOff } from "lucide-react";
 import { toast } from "sonner";
-import { ErrorBoundary } from "@/components/admin/ErrorBoundary";
-import { LoadingState } from "@/components/admin/LoadingState";
-import { EmptyState } from "@/components/admin/EmptyState";
 import { useAuth } from "@/contexts/AuthContext";
 import { CompanyDetailSheet } from "@/components/admin/CompanyDetailSheet";
+import { downloadCsv } from "@/lib/adminFiles";
+import {
+  AdminPage, PageHeader, StatGrid, StatCard, Card, Tabs, FilterBar, Tag, Who, Empty, Pager,
+  th, td, tableCls, theadCls, trCls, inputCls, btn, btnPrimary, btnSm, ago,
+} from "@/components/admin/ui";
+import { cn } from "@/lib/utils";
+
+type View = "all" | "unverified" | "verified" | "package" | "missing" | "draft";
+const PAGE = 25;
 
 export default function AdminCompanies() {
   const { user } = useAuth();
   const [companies, setCompanies] = useState<any[]>([]);
+  const [unpaid, setUnpaid] = useState(0);
   const [loading, setLoading] = useState(true);
   const [companyAppCounts, setCompanyAppCounts] = useState<Record<string, number>>({});
   useEffect(() => {
@@ -51,8 +36,14 @@ export default function AdminCompanies() {
       setCompanyAppCounts(m);
     });
   }, []);
-  const [filter, setFilter] = useState("all");
-  const [searchTerm, setSearchTerm] = useState(() => new URLSearchParams(window.location.search).get("q") || "");
+  const [params, setParams] = useSearchParams();
+  const [filter, setFilter] = useState<View>("all");
+  const [searchTerm, setSearchTerm] = useState(() => params.get("q") || "");
+  const [city, setCity] = useState("any");
+  const [sort, setSort] = useState("new");
+  const [page, setPage] = useState(1);
+  useEffect(() => { const q = params.get("q"); if (q !== null) { setSearchTerm(q); setFilter("all"); } }, [params]);
+  useEffect(() => setPage(1), [filter, searchTerm, city, sort]);
   const [createOpen, setCreateOpen] = useState(false);
   const [detail, setDetail] = useState<any>(null);
   const [creating, setCreating] = useState(false);
@@ -207,12 +198,13 @@ export default function AdminCompanies() {
         }
       }
 
-      // Count jobs per company in a single query
+      // Count live jobs per company in a single query
       let jobsCountById: Record<string, number> = {};
       if (list.length > 0) {
         const { data: jobsData, error: jobsError } = await supabase
           .from('jobs')
           .select('company_id')
+          .eq('is_active', true)
           .in('company_id', list.map((c: any) => c.id));
 
         if (!jobsError && jobsData) {
@@ -224,6 +216,7 @@ export default function AdminCompanies() {
       }
 
       const packageById: Record<string, string> = {};
+      let unpaidOffers = 0;
       if (list.length > 0) {
         const { data: offerRows } = await supabase
           .from('client_package_offers')
@@ -231,6 +224,7 @@ export default function AdminCompanies() {
           .in('company_id', list.map((c: any) => c.id))
           .in('status', ['offered', 'paid']);
         for (const o of (offerRows || []) as any[]) {
+          if (o.status === 'offered') unpaidOffers++;
           if (o.status === 'paid' && new Date(o.expires_at) <= new Date()) continue;
           const label = `${o.package_name || 'Private package'}${o.status === 'paid' ? '' : ' (awaiting payment)'}`;
           if (!packageById[o.company_id] || o.status === 'paid') packageById[o.company_id] = label;
@@ -285,6 +279,7 @@ export default function AdminCompanies() {
         return tb - ta;
       });
       setCompanies(merged);
+      setUnpaid(unpaidOffers);
     } catch (error) {
       console.error('Error:', error);
       toast.error("Failed to load companies");
@@ -294,332 +289,162 @@ export default function AdminCompanies() {
   };
 
   const toggleVerification = async (companyId: string, currentStatus: boolean) => {
-    const { error } = await supabase
-      .from('companies')
-      .update({ is_verified: !currentStatus })
-      .eq('id', companyId);
-
-    if (error) {
-      toast.error("Failed to update verification status");
-      return;
-    }
-
-    toast.success(currentStatus ? "Company unverified" : "Company verified");
+    const { error } = await supabase.from('companies').update({ is_verified: !currentStatus }).eq('id', companyId);
+    if (error) { toast.error("Could not change the verified badge"); return; }
+    toast.success(currentStatus ? "Verified badge removed" : "Company verified");
     fetchCompanies();
   };
 
-  const updateSponsorshipTier = async (companyId: string, tier: string) => {
-    const { error } = await supabase
-      .from('companies')
-      .update({ 
-        sponsorship_plan: tier,
-        is_sponsored: tier !== 'none'
-      })
-      .eq('id', companyId);
-
-    if (error) {
-      toast.error("Failed to update sponsorship tier");
-      return;
-    }
-
-    toast.success("Sponsorship tier updated");
-    fetchCompanies();
+  const real = companies.filter((c) => !c.is_orphan_employer);
+  const isDraft = (c: any) => /\(draft\)\s*$/i.test(c.name || "");
+  const cities = useMemo(() => [...new Set(real.map((c) => (c.location || "").split(",")[0].trim()).filter(Boolean))].sort(), [companies]);
+  const since30 = Date.now() - 30 * 864e5;
+  const unverified = real.filter((c) => !c.is_verified && !isDraft(c));
+  const oldestUnverified = unverified.reduce((m: number | null, c) => { const t = Date.parse(c.created_at); return m === null || t < m ? t : m; }, null);
+  const counts: Record<View, number> = {
+    all: real.length, unverified: unverified.length, verified: real.filter((c) => c.is_verified).length,
+    package: real.filter((c) => c.package_label).length, missing: companies.filter((c) => c.is_orphan_employer).length, draft: real.filter(isDraft).length,
   };
 
-  const filteredCompanies = companies.filter(company => {
-    const matchesSearch = (company.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (company.profiles?.email || '').toLowerCase().includes(searchTerm.toLowerCase());
-    if (filter === "verified") return matchesSearch && company.is_verified;
-    if (filter === "unverified") return matchesSearch && !company.is_verified && !company.is_orphan_employer;
-    if (filter === "sponsored") return matchesSearch && company.is_sponsored;
-    if (filter === "missing") return matchesSearch && company.is_orphan_employer;
-    return matchesSearch;
-  });
+  const filtered = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    const list = companies.filter((c) => {
+      if (q && !`${c.name ?? ""} ${c.profiles?.email ?? ""} ${c.profiles?.full_name ?? ""} ${c.location ?? ""}`.toLowerCase().includes(q)) return false;
+      if (city !== "any" && (c.location || "").split(",")[0].trim() !== city) return false;
+      switch (filter) {
+        case "all": return !c.is_orphan_employer;
+        case "unverified": return !c.is_orphan_employer && !c.is_verified && !isDraft(c);
+        case "verified": return c.is_verified;
+        case "package": return !!c.package_label;
+        case "missing": return c.is_orphan_employer;
+        case "draft": return !c.is_orphan_employer && isDraft(c);
+      }
+    });
+    if (sort === "jobs") list.sort((a, b) => (b.jobs_count || 0) - (a.jobs_count || 0));
+    if (sort === "apps") list.sort((a, b) => (companyAppCounts[b.id] || 0) - (companyAppCounts[a.id] || 0));
+    if (sort === "name") list.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    return list;
+  }, [companies, searchTerm, filter, city, sort, companyAppCounts]);
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE));
+  const shown = filtered.slice((page - 1) * PAGE, page * PAGE);
 
   const startCreateForOwner = (ownerEmail: string | null | undefined) => {
-    setNewCompany({
-      name: "", description: "", industry: "", location: "",
-      website: "", email: "", phone: "", logo_url: "",
-      owner_email: ownerEmail || "",
-    });
+    setNewCompany({ name: "", description: "", industry: "", location: "", website: "", email: "", phone: "", logo_url: "", owner_email: ownerEmail || "" });
     setCreateOpen(true);
   };
+  const exportCsv = () => downloadCsv(`jobsal-companies-${new Date().toISOString().slice(0, 10)}.csv`, [
+    ["Company", "City", "Owner", "Owner email", "Verified", "Package", "Live jobs", "Applications", "Joined"],
+    ...filtered.map((c) => [c.name, c.location, c.profiles?.full_name, c.profiles?.email, c.is_verified ? "yes" : "no", c.package_label || "", c.jobs_count || 0, companyAppCounts[c.id] || 0, String(c.created_at).slice(0, 10)]),
+  ]);
+  const field = (k: keyof typeof newCompany) => ({ value: newCompany[k], onChange: (e: any) => setNewCompany({ ...newCompany, [k]: e.target.value }) });
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold">Company Management</h1>
-          <p className="text-muted-foreground mt-1">Manage companies, verification, and sponsorships</p>
-        </div>
-        <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="h-4 w-4 mr-2" />
-              Add Company
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>Add a new company</DialogTitle>
-              <DialogDescription>
-                Create a company profile manually. Leave "Owner email" blank to assign it to your own admin account.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 py-2">
-              <div>
-                <Label htmlFor="c-name">Company Name *</Label>
-                <Input
-                  id="c-name"
-                  value={newCompany.name}
-                  onChange={(e) => setNewCompany({ ...newCompany, name: e.target.value })}
-                  placeholder="Acme Sh.p.k."
-                />
-              </div>
-              <div>
-                <Label htmlFor="c-owner">Owner email (optional)</Label>
-                <Input
-                  id="c-owner"
-                  type="email"
-                  value={newCompany.owner_email}
-                  onChange={(e) => setNewCompany({ ...newCompany, owner_email: e.target.value })}
-                  placeholder="owner@company.com — must already have an account"
-                />
-              </div>
-              <div>
-                <Label htmlFor="c-desc">Description</Label>
-                <Textarea
-                  id="c-desc"
-                  rows={3}
-                  value={newCompany.description}
-                  onChange={(e) => setNewCompany({ ...newCompany, description: e.target.value })}
-                  placeholder="Short description of the company"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label htmlFor="c-industry">Industry</Label>
-                  <Input
-                    id="c-industry"
-                    value={newCompany.industry}
-                    onChange={(e) => setNewCompany({ ...newCompany, industry: e.target.value })}
-                    placeholder="Technology"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="c-location">Location</Label>
-                  <Input
-                    id="c-location"
-                    value={newCompany.location}
-                    onChange={(e) => setNewCompany({ ...newCompany, location: e.target.value })}
-                    placeholder="Tirana, Albania"
-                  />
-                </div>
-              </div>
-              <div>
-                <Label htmlFor="c-website">Website</Label>
-                <Input
-                  id="c-website"
-                  value={newCompany.website}
-                  onChange={(e) => setNewCompany({ ...newCompany, website: e.target.value })}
-                  placeholder="https://company.com"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label htmlFor="c-email">Contact email</Label>
-                  <Input
-                    id="c-email"
-                    type="email"
-                    value={newCompany.email}
-                    onChange={(e) => setNewCompany({ ...newCompany, email: e.target.value })}
-                    placeholder="hr@company.com"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="c-phone">Phone</Label>
-                  <Input
-                    id="c-phone"
-                    value={newCompany.phone}
-                    onChange={(e) => setNewCompany({ ...newCompany, phone: e.target.value })}
-                    placeholder="+355 ..."
-                  />
-                </div>
-              </div>
-              <div>
-                <Label htmlFor="c-logo">Logo URL</Label>
-                <Input
-                  id="c-logo"
-                  value={newCompany.logo_url}
-                  onChange={(e) => setNewCompany({ ...newCompany, logo_url: e.target.value })}
-                  placeholder="https://..."
-                />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setCreateOpen(false)} disabled={creating}>
-                Cancel
-              </Button>
-              <Button onClick={handleCreateCompany} disabled={creating || !newCompany.name.trim()}>
-                {creating ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Creating…</> : "Create company"}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </div>
+    <AdminPage>
+      <PageHeader title="Companies" sub="Employers on jobs.al, their verification and packages."
+        actions={<>
+          <button type="button" className={btn} onClick={exportCsv}><Download className="h-4 w-4" />Export</button>
+          <button type="button" className={btnPrimary} onClick={() => startCreateForOwner("")}><Plus className="h-4 w-4" />Add company</button>
+        </>} />
+      <StatGrid>
+        <StatCard label="Companies" value={counts.all} hint={`+${real.filter((c) => Date.parse(c.created_at) >= since30).length} in the last 30 days`} active={filter === "all"} onClick={() => setFilter("all")} />
+        <StatCard label="Waiting for verification" value={counts.unverified} hint={oldestUnverified ? `oldest ${ago(new Date(oldestUnverified).toISOString())}` : "none waiting"} active={filter === "unverified"} onClick={() => setFilter("unverified")} />
+        <StatCard label="With a package" value={counts.package} hint={unpaid ? `${unpaid} offer${unpaid === 1 ? "" : "s"} not paid yet` : "no unpaid offers"} active={filter === "package"} onClick={() => setFilter("package")} />
+        <StatCard label="Hiring now" value={real.filter((c) => (c.jobs_count || 0) > 0).length} hint="have a live job" onClick={() => { setFilter("all"); setSort("jobs"); }} />
+      </StatGrid>
 
-      {/* Filters */}
       <Card>
-        <CardContent className="pt-6">
-          <div className="flex gap-4">
-            <div className="flex-1 relative">
-              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search companies..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10"
-              />
-            </div>
-            <Select value={filter} onValueChange={setFilter}>
-              <SelectTrigger className="w-[200px]">
-                <SelectValue placeholder="Filter by status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All (incl. employers without company)</SelectItem>
-                <SelectItem value="missing">Missing company</SelectItem>
-                <SelectItem value="verified">Verified Only</SelectItem>
-                <SelectItem value="unverified">Unverified</SelectItem>
-                <SelectItem value="sponsored">Sponsored</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Companies Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Companies ({filteredCompanies.length})</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <LoadingState type="table" rows={6} />
-          ) : filteredCompanies.length === 0 ? (
-            <EmptyState
-              icon={Building2}
-              title="No companies found"
-              description="There are no companies matching your search criteria."
-            />
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Company</TableHead>
-                  <TableHead>Owner</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Package</TableHead>
-                  <TableHead>Active Jobs</TableHead>
-                  <TableHead>Applications</TableHead>
-                  <TableHead>Stats</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredCompanies.map((company) => (
-                  <TableRow key={company.id} onClick={(e) => { if (company.is_orphan_employer) return; if ((e.target as HTMLElement).closest("button,[role=combobox],a")) return; setDetail(company); }} className={company.is_orphan_employer ? "bg-amber-50/50 dark:bg-amber-950/10" : "cursor-pointer"}>
-                    <TableCell>
-                      <div>
-                        <div className="font-medium">{company.name}</div>
-                        <div className="text-sm text-muted-foreground">{company.location || (company.is_orphan_employer ? '—' : '')}</div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div>
-                        <div className="text-sm">{company.profiles?.full_name || 'N/A'}</div>
-                        <div className="text-xs text-muted-foreground">{company.profiles?.email}</div>
-                        {company.team?.length > 0 && (
-                          <div className="mt-2 space-y-1 border-t pt-2">
-                            <div className="text-xs font-medium text-muted-foreground">Team ({company.team.length})</div>
-                            {company.team.map((m: any) => (
-                              <div key={m.user_id} className="text-xs">
-                                {m.full_name || m.email || 'Unknown'}{' '}
-                                <span className="text-muted-foreground">· {m.role}</span>
-                                {m.email && m.full_name && <div className="text-muted-foreground">{m.email}</div>}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      {company.is_orphan_employer ? (
-                        <Badge variant="outline" className="border-amber-500 text-amber-700 dark:text-amber-400">
-                          No company yet
-                        </Badge>
-                      ) : company.is_verified ? (
-                        <Badge variant="default" className="bg-green-600">
-                          <CheckCircle className="mr-1 h-3 w-3" />
-                          Verified
-                        </Badge>
-                      ) : (
-                        <Badge variant="secondary">Unverified</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {company.is_orphan_employer ? (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      ) : (
-                        company.package_label
-                          ? <Badge variant="outline">{company.package_label}</Badge>
-                          : <span className="text-xs text-muted-foreground">Free</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{company.jobs_count || 0}</Badge>
-                    </TableCell>
-                    <TableCell>
-                      {company.is_orphan_employer ? <span className="text-xs text-muted-foreground">—</span> : <Link to={`/admin/applications?company=${company.id}`} className="text-primary hover:underline">{companyAppCounts[company.id] ?? 0}</Link>}
-                    </TableCell>
-                    <TableCell>
-                      <div className="text-sm">
-                        <div><Eye className="inline h-3 w-3 mr-1" />{company.views_count || 0} views</div>
-                        <div className="text-muted-foreground">{company.followers_count || 0} followers</div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex gap-2">
-                        {company.is_orphan_employer ? (
-                          <Button
-                            size="sm"
-                            variant="default"
-                            onClick={() => startCreateForOwner(company.profiles?.email)}
-                          >
-                            <Plus className="h-4 w-4 mr-1" />
-                            Create company
-                          </Button>
-                        ) : (
-                          <Button size="sm" variant="outline" onClick={() => setDetail(company)}>Manage</Button>
-                        )}
-                        {!company.is_orphan_employer && (
-                          <Button
-                            size="sm"
-                            variant={company.is_verified ? "outline" : "default"}
-                            onClick={() => toggleVerification(company.id, company.is_verified)}
-                          >
-                            {company.is_verified ? <Ban className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />}
-                          </Button>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
+        <Tabs<View> value={filter} onChange={setFilter} tabs={[
+          { key: "all", label: "All", count: counts.all }, { key: "unverified", label: "To verify", count: counts.unverified },
+          { key: "verified", label: "Verified", count: counts.verified }, { key: "package", label: "With a package", count: counts.package },
+          { key: "draft", label: "Drafts", count: counts.draft }, { key: "missing", label: "Employers without a company", count: counts.missing },
+        ]} />
+        <FilterBar>
+          <label className={cn(inputCls, "flex flex-[1_1_240px] items-center gap-2")}>
+            <Search className="h-4 w-4 text-muted-foreground" />
+            <input value={searchTerm} onChange={(e) => { setSearchTerm(e.target.value); if (params.get("q")) setParams({}, { replace: true }); }} placeholder="Search company, owner or city" className="h-full min-w-0 flex-1 bg-transparent outline-none" />
+            {searchTerm && <button type="button" aria-label="Clear" onClick={() => { setSearchTerm(""); setParams({}, { replace: true }); }}><X className="h-4 w-4 text-muted-foreground" /></button>}
+          </label>
+          <Select value={city} onValueChange={setCity}>
+            <SelectTrigger className="h-[38px] w-[160px] rounded-[10px]"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="any">City: any</SelectItem>{cities.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+          </Select>
+          <Select value={sort} onValueChange={setSort}>
+            <SelectTrigger className="h-[38px] w-[170px] rounded-[10px]"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="new">Sort: newest</SelectItem><SelectItem value="jobs">Most live jobs</SelectItem><SelectItem value="apps">Most applications</SelectItem><SelectItem value="name">Name A to Z</SelectItem></SelectContent>
+          </Select>
+        </FilterBar>
+        {loading ? <p className="p-6 text-sm text-muted-foreground">Loading companies…</p> : filtered.length === 0 ? <Empty title="No companies here">Try another search or tab.</Empty> : (
+          <div className="overflow-x-auto">
+            <table className={tableCls}>
+              <thead className={theadCls}><tr>
+                <th className={th}>Company</th><th className={cn(th, "hidden md:table-cell")}>Owner</th><th className={th}>Status</th>
+                <th className={cn(th, "hidden lg:table-cell")}>Package</th><th className={cn(th, "hidden sm:table-cell")}>Live jobs</th><th className={cn(th, "hidden sm:table-cell")}>Applied</th><th className={th} />
+              </tr></thead>
+              <tbody>
+                {shown.map((c) => (
+                  <tr key={c.id} className={cn(trCls, !c.is_orphan_employer && "cursor-pointer")} onClick={(e) => { if (c.is_orphan_employer || (e.target as HTMLElement).closest("button,a,[role=menu]")) return; setDetail(c); }}>
+                    <td className={td}><Who name={c.name} sub={c.location || (c.is_orphan_employer ? "Signed up as employer" : `joined ${ago(c.created_at)}`)} src={c.logo_url} /></td>
+                    <td className={cn(td, "hidden md:table-cell")}>
+                      <span className="block max-w-[220px] truncate">{c.profiles?.full_name || "·"}</span>
+                      <span className="block max-w-[220px] truncate text-[13px] text-muted-foreground">{c.profiles?.email}{c.team?.length ? ` · +${c.team.length} team` : ""}</span>
+                    </td>
+                    <td className={td}>{c.is_orphan_employer ? <Tag tone="amber">No company yet</Tag> : c.is_verified ? <Tag tone="green">Verified</Tag> : isDraft(c) ? <Tag>Draft</Tag> : <Tag tone="amber">Not verified</Tag>}</td>
+                    <td className={cn(td, "hidden lg:table-cell")}>{c.package_label ? <Tag tone="purple">{c.package_label}</Tag> : <span className="text-[13px] text-muted-foreground">{c.is_orphan_employer ? "·" : "Free"}</span>}</td>
+                    <td className={cn(td, "hidden sm:table-cell")}>{c.is_orphan_employer ? "·" : c.jobs_count || 0}</td>
+                    <td className={cn(td, "hidden sm:table-cell")}>{c.is_orphan_employer ? "·" : <Link to={`/admin/applications?company=${c.id}`} className="font-semibold text-ink hover:text-brand-red">{companyAppCounts[c.id] ?? 0}</Link>}</td>
+                    <td className={cn(td, "whitespace-nowrap text-right")}>
+                      {c.is_orphan_employer ? (
+                        <button type="button" className={btnSm} onClick={() => startCreateForOwner(c.profiles?.email)}><Plus className="h-3.5 w-3.5" />Create company</button>
+                      ) : (<>
+                        {!c.is_verified && !isDraft(c) && <button type="button" className={cn(btnSm, "mr-1")} onClick={() => toggleVerification(c.id, false)}><Check className="h-3.5 w-3.5" />Verify</button>}
+                        <button type="button" className={btnSm} onClick={() => setDetail(c)}>Manage</button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger aria-label="More" className="ml-1 inline-flex h-8 w-8 items-center justify-center rounded-lg hover:bg-[#F1EFEB]"><MoreHorizontal className="h-4 w-4" /></DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-56">
+                            {c.slug && <DropdownMenuItem asChild><a href={`/companies/${c.slug}`} target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Public page</a></DropdownMenuItem>}
+                            <DropdownMenuItem asChild><Link to={`/admin/applications?company=${c.id}`}><ClipboardList className="mr-2 h-4 w-4" />Applications</Link></DropdownMenuItem>
+                            {c.is_verified && (<><DropdownMenuSeparator /><DropdownMenuItem onClick={() => toggleVerification(c.id, true)}><ShieldOff className="mr-2 h-4 w-4" />Remove verified badge</DropdownMenuItem></>)}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </>)}
+                    </td>
+                  </tr>
                 ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
+              </tbody>
+            </table>
+          </div>
+        )}
+        <Pager page={page} pages={pages} total={filtered.length} from={(page - 1) * PAGE + 1} to={Math.min(page * PAGE, filtered.length)} onPage={setPage} />
       </Card>
+
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Add a company</DialogTitle>
+            <DialogDescription>Create a company profile by hand. Leave the owner email empty to put it under your own admin account.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div><Label htmlFor="c-name">Company name</Label><Input id="c-name" {...field("name")} placeholder="Acme Sh.p.k." /></div>
+            <div><Label htmlFor="c-owner">Owner email (optional)</Label><Input id="c-owner" type="email" {...field("owner_email")} placeholder="Must already have a jobs.al account" /></div>
+            <div><Label htmlFor="c-desc">Description</Label><Textarea id="c-desc" rows={3} {...field("description")} /></div>
+            <div className="grid grid-cols-2 gap-3">
+              <div><Label htmlFor="c-industry">Industry</Label><Input id="c-industry" {...field("industry")} /></div>
+              <div><Label htmlFor="c-location">City</Label><Input id="c-location" {...field("location")} placeholder="Tirana" /></div>
+            </div>
+            <div><Label htmlFor="c-website">Website</Label><Input id="c-website" {...field("website")} placeholder="https://" /></div>
+            <div className="grid grid-cols-2 gap-3">
+              <div><Label htmlFor="c-email">Contact email</Label><Input id="c-email" type="email" {...field("email")} /></div>
+              <div><Label htmlFor="c-phone">Phone</Label><Input id="c-phone" {...field("phone")} placeholder="+355" /></div>
+            </div>
+            <div><Label htmlFor="c-logo">Logo URL</Label><Input id="c-logo" {...field("logo_url")} placeholder="https://" /></div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCreateOpen(false)} disabled={creating}>Cancel</Button>
+            <Button onClick={handleCreateCompany} disabled={creating || !newCompany.name.trim()}>{creating ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Creating…</> : "Create company"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <CompanyDetailSheet company={detail} open={!!detail} onOpenChange={(o) => !o && setDetail(null)} onChanged={fetchCompanies} />
-    </div>
+    </AdminPage>
   );
 }

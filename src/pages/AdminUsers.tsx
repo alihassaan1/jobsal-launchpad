@@ -1,554 +1,318 @@
-import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Search, UserCog, Users as UsersIcon, FileText, ExternalLink, KeyRound, LogIn, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Download, Mail, LogIn, KeyRound, FileText, Trash2, X, MoreHorizontal, Search } from "lucide-react";
 import { toast } from "sonner";
-import { ErrorBoundary } from "@/components/admin/ErrorBoundary";
-import { LoadingState } from "@/components/admin/LoadingState";
-import { EmptyState } from "@/components/admin/EmptyState";
+import { supabase } from "@/integrations/supabase/client";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ensureCompanyForUser } from "@/lib/ensureCompany";
 import { setImpersonationState } from "@/components/ImpersonationBanner";
+import { openResume, downloadCsv, fnError } from "@/lib/adminFiles";
+import {
+  AdminPage, PageHeader, StatGrid, StatCard, Card, Tabs, FilterBar, Tag, Who, Avatar, Empty, Pager, BulkBar,
+  th, td, tableCls, theadCls, trCls, inputCls, btn, btnSm, bulkBtn, fmtDay, ago,
+} from "@/components/admin/ui";
+import { cn } from "@/lib/utils";
+
+type Role = "admin" | "employer" | "job_seeker" | "none";
+type U = {
+  id: string; email: string; full_name: string | null; created_at: string; location: string | null; avatar_url: string | null;
+  role: Role; applications: number; resumes: { id: string; title: string; resume_file_url: string | null }[]; sub: { tier: string; status: string } | null;
+};
+type View = "all" | "job_seeker" | "employer" | "admin" | "nocv";
+const ROLE_LABEL: Record<Role, string> = { admin: "Admin", employer: "Employer", job_seeker: "Job seeker", none: "No role" };
+const ROLE_TONE = { admin: "red", employer: "blue", job_seeker: "gray", none: "gray" } as const;
+const PAGE = 25;
+
+async function fetchAll<T>(build: (from: number, to: number) => any): Promise<T[]> {
+  const rows: T[] = [];
+  for (let page = 0; ; page++) {
+    const { data, error } = await build(page * 1000, page * 1000 + 999);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if ((data || []).length < 1000) break;
+  }
+  return rows;
+}
+
+async function loadUsers(): Promise<U[]> {
+  const profiles = await fetchAll<any>((f, t) => supabase.from("profiles").select("id, email, full_name, created_at, location, avatar_url").order("created_at", { ascending: false }).range(f, t));
+  const [roles, subs, apps, resumes] = await Promise.all([
+    fetchAll<any>((f, t) => supabase.from("user_roles").select("user_id, role").range(f, t)),
+    fetchAll<any>((f, t) => supabase.from("subscriptions").select("user_id, tier, status").range(f, t)),
+    fetchAll<any>((f, t) => supabase.from("applications").select("applicant_id").range(f, t)),
+    fetchAll<any>((f, t) => supabase.from("resumes").select("id, user_id, title, resume_file_url").eq("is_active", true).order("created_at", { ascending: false }).range(f, t)),
+  ]);
+  const roleMap = new Map<string, Role>();
+  const rank = (r: string) => (r === "admin" ? 3 : r === "employer" ? 2 : r === "job_seeker" ? 1 : 0);
+  roles.forEach((r) => { const cur = roleMap.get(r.user_id); if (!cur || rank(r.role) > rank(cur)) roleMap.set(r.user_id, r.role); });
+  const subMap = new Map<string, any>(); subs.forEach((s) => subMap.set(s.user_id, s));
+  const appMap = new Map<string, number>(); apps.forEach((a) => appMap.set(a.applicant_id, (appMap.get(a.applicant_id) || 0) + 1));
+  const resMap = new Map<string, any[]>(); resumes.forEach((r) => resMap.set(r.user_id, [...(resMap.get(r.user_id) || []), r]));
+  return profiles.map((p) => ({ ...p, role: roleMap.get(p.id) || "none", applications: appMap.get(p.id) || 0, resumes: resMap.get(p.id) || [], sub: subMap.get(p.id) || null }));
+}
 
 export default function AdminUsers() {
-  const [users, setUsers] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState(() => new URLSearchParams(window.location.search).get("q") || "");
-  const [roleFilter, setRoleFilter] = useState("all");
-  const [selectedUser, setSelectedUser] = useState<any>(null);
-  const [newRole, setNewRole] = useState("");
-  const [resettingUserId, setResettingUserId] = useState<string | null>(null);
-  const [impersonatingId, setImpersonatingId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const [search, setSearch] = useState(params.get("q") || "");
+  const [view, setView] = useState<View>("all");
+  const [joined, setJoined] = useState("any");
+  const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchUsers();
-  }, []);
+  useEffect(() => { const q = params.get("q"); if (q !== null) { setSearch(q); setView("all"); } }, [params]);
+  useEffect(() => setPage(1), [search, view, joined]);
 
-  const fetchUsers = async () => {
-    setLoading(true);
+  const { data: users = [], isLoading } = useQuery({ queryKey: ["admin-users"], queryFn: loadUsers });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+
+  const since = (days: number) => Date.now() - days * 864e5;
+  const stats = useMemo(() => {
+    const seekers = users.filter((u) => u.role === "job_seeker");
+    const employers = users.filter((u) => u.role === "employer");
+    const week = users.filter((u) => Date.parse(u.created_at) >= since(7));
+    return {
+      seekers: seekers.length, seekers30: seekers.filter((u) => Date.parse(u.created_at) >= since(30)).length,
+      employers: employers.length, employers30: employers.filter((u) => Date.parse(u.created_at) >= since(30)).length,
+      withCv: seekers.filter((u) => u.resumes.length).length,
+      week: week.length, weekSeekers: week.filter((u) => u.role === "job_seeker").length, weekEmployers: week.filter((u) => u.role === "employer").length,
+      admins: users.filter((u) => u.role === "admin").length,
+      noCv: seekers.filter((u) => !u.resumes.length).length,
+    };
+  }, [users]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return users.filter((u) => {
+      if (q && !`${u.full_name ?? ""} ${u.email}`.toLowerCase().includes(q)) return false;
+      if (view === "nocv" && !(u.role === "job_seeker" && !u.resumes.length)) return false;
+      if (view !== "all" && view !== "nocv" && u.role !== view) return false;
+      if (joined !== "any" && Date.parse(u.created_at) < since(Number(joined))) return false;
+      return true;
+    });
+  }, [users, search, view, joined]);
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE));
+  const shown = filtered.slice((page - 1) * PAGE, page * PAGE);
+  const open = users.find((u) => u.id === openId) || null;
+
+  const toggle = (id: string) => setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const allOnPage = shown.length > 0 && shown.every((u) => selected.has(u.id));
+  const exportRows = (list: U[]) => downloadCsv(`jobsal-users-${new Date().toISOString().slice(0, 10)}.csv`, [
+    ["Name", "Email", "Role", "Joined", "Applications", "CVs", "Package"],
+    ...list.map((u) => [u.full_name, u.email, ROLE_LABEL[u.role], u.created_at.slice(0, 10), u.applications, u.resumes.length, u.sub?.tier ?? ""]),
+  ]);
+  const emailSelected = () => {
+    const emails = users.filter((u) => selected.has(u.id)).map((u) => u.email);
+    window.location.href = `mailto:info@jobs.al?bcc=${encodeURIComponent(emails.join(","))}`;
+  };
+
+  async function changeRole(u: U, role: Role) {
+    if (role === u.role || role === "none") return;
+    setBusy("role");
+    await supabase.from("user_roles").delete().eq("user_id", u.id);
+    const { error } = await supabase.from("user_roles").insert([{ user_id: u.id, role: role as any }]);
+    if (error) { setBusy(null); toast.error("Could not change the role"); return; }
+    if (role === "employer") {
+      const companyId = await ensureCompanyForUser({ userId: u.id, fullName: u.full_name, email: u.email });
+      if (!companyId) toast.warning("Role changed, but no company was created. Add one from Companies.");
+      supabase.functions.invoke("send-email", { body: { to: u.email, templateSlug: "role-upgrade-employer", data: { name: u.full_name || "" }, userId: u.id } }).catch(() => {});
+    }
+    setBusy(null);
+    toast.success(`${u.full_name || u.email} is now ${ROLE_LABEL[role].toLowerCase()}`);
+    refresh();
+  }
+
+  async function resetPassword(u: U) {
+    if (!confirm(`Reset the password for ${u.email} to "Login123"?`)) return;
+    setBusy("reset");
+    const { data: s } = await supabase.auth.getSession();
+    const token = s.session?.access_token;
+    if (!token) { setBusy(null); toast.error("Your admin session expired. Sign in again."); return; }
+    const { data, error } = await supabase.functions.invoke("admin-reset-password", { body: { email: u.email, password: "Login123" }, headers: { Authorization: `Bearer ${token}` } });
+    setBusy(null);
+    if (error || data?.error) { toast.error(await fnError(data, error, "Could not reset the password")); return; }
+    toast.success(`Password for ${u.email} is now Login123`);
+  }
+
+  async function impersonate(u: U) {
+    if (u.role === "admin") { toast.error("You can't sign in as another admin."); return; }
+    if (!confirm(`Sign in as ${u.email}? You'll see the site exactly as they do. Use the banner at the top to return. This is logged.`)) return;
+    setBusy("login");
     try {
-      // 1) Load profiles first (no relations to avoid missing FK issues)
-      const { data: profiles, error: profilesError } = await supabase
-        .from('profiles')
-        .select('*')
-        .order('created_at', { ascending: false });
+      const { data: s } = await supabase.auth.getSession();
+      const access = s.session?.access_token, refreshToken = s.session?.refresh_token;
+      if (!access || !refreshToken) { toast.error("Your admin session expired. Sign in again."); return; }
+      const { data, error } = await supabase.functions.invoke("admin-impersonate", { body: { target_user_id: u.id }, headers: { Authorization: `Bearer ${access}` } });
+      if (error || data?.error || !data?.hashed_token) { toast.error(data?.error || error?.message || "Could not sign in as this user"); return; }
+      setImpersonationState({ admin_access_token: access, admin_refresh_token: refreshToken, target_email: u.email, target_name: u.full_name || u.email });
+      const { error: otp } = await supabase.auth.verifyOtp({ type: "magiclink", token_hash: data.hashed_token });
+      if (otp) { setImpersonationState(null); toast.error(`Could not sign in: ${otp.message}`); return; }
+      window.location.href = "/";
+    } finally { setBusy(null); }
+  }
 
-      if (profilesError) {
-        console.error('Error fetching users:', profilesError);
-        toast.error("Failed to load users");
-        setUsers([]);
-        return;
-      }
+  async function deleteUser(u: U) {
+    if (!confirm(`Permanently delete ${u.email}? Their CV and applications are removed. Invoices and payments are kept. This can't be undone.`)) return;
+    setBusy("delete");
+    const { data, error } = await supabase.functions.invoke("admin-delete-user", { body: { user_id: u.id } });
+    setBusy(null);
+    if (error || data?.error) { toast.error(await fnError(data, error, "Could not delete the user")); return; }
+    toast.success(`${u.email} deleted`);
+    setOpenId(null);
+    refresh();
+  }
 
-      const userIds = (profiles || []).map((u: any) => u.id);
-      if (!userIds.length) {
-        setUsers([]);
-        return;
-      }
-
-      // 2) Fetch roles, subscriptions, applications and resumes in bulk (no N+1),
-      //    paging past PostgREST's default 1000-row cap.
-      const PAGE = 1000;
-      const fetchAllPages = async (build: (from: number, to: number) => any) => {
-        const rows: any[] = [];
-        for (let page = 0; ; page++) {
-          const from = page * PAGE;
-          const { data, error } = await build(from, from + PAGE - 1);
-          if (error) throw error;
-          const batch = data || [];
-          rows.push(...batch);
-          if (batch.length < PAGE) break;
-        }
-        return rows;
-      };
-
-      const [roles, subs, appRows, resumeRows] = await Promise.all([
-        fetchAllPages((from, to) =>
-          supabase.from('user_roles').select('user_id, role').in('user_id', userIds).range(from, to)
-        ),
-        fetchAllPages((from, to) =>
-          supabase.from('subscriptions').select('user_id, tier, status').in('user_id', userIds).range(from, to)
-        ),
-        fetchAllPages((from, to) =>
-          supabase.from('applications').select('applicant_id').in('applicant_id', userIds).range(from, to)
-        ),
-        fetchAllPages((from, to) =>
-          supabase
-            .from('resumes')
-            .select('id, user_id, title, resume_file_url, is_uploaded, created_at')
-            .eq('is_active', true)
-            .in('user_id', userIds)
-            .order('created_at', { ascending: false })
-            .range(from, to)
-        ),
-      ]);
-      const appsRes = { data: appRows };
-      const resumesRes = { data: resumeRows };
-
-
-      const roleMap = new Map<string, any[]>();
-      roles.forEach((r: any) => {
-        const arr = roleMap.get(r.user_id) || [];
-        arr.push({ role: r.role });
-        roleMap.set(r.user_id, arr);
-      });
-
-      const subsMap = new Map<string, any[]>();
-      subs.forEach((s: any) => {
-        const arr = subsMap.get(s.user_id) || [];
-        arr.push({ tier: s.tier, status: s.status });
-        subsMap.set(s.user_id, arr);
-      });
-
-      const appsCountMap = new Map<string, number>();
-      (appsRes.data || []).forEach((a: any) => {
-        appsCountMap.set(a.applicant_id, (appsCountMap.get(a.applicant_id) || 0) + 1);
-      });
-
-      const resumesMap = new Map<string, any[]>();
-      (resumesRes.data || []).forEach((r: any) => {
-        const arr = resumesMap.get(r.user_id) || [];
-        arr.push(r);
-        resumesMap.set(r.user_id, arr);
-      });
-
-      const usersWithCounts = (profiles || []).map((user: any) => ({
-        ...user,
-        user_roles: roleMap.get(user.id) || [],
-        subscriptions: subsMap.get(user.id) || [],
-        applications_count: appsCountMap.get(user.id) || 0,
-        resumes_count: (resumesMap.get(user.id) || []).length,
-        resumes: resumesMap.get(user.id) || [],
-      }));
-
-
-      setUsers(usersWithCounts);
-    } catch (error) {
-      console.error('Error:', error);
-      toast.error("Failed to load users");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const changeUserRole = async () => {
-    if (!selectedUser || !newRole) return;
-
-    // Delete existing roles
-    await supabase
-      .from('user_roles')
-      .delete()
-      .eq('user_id', selectedUser.id);
-
-    // Insert new role
-    const { error } = await supabase
-      .from('user_roles')
-      .insert([{ user_id: selectedUser.id, role: newRole as any }]);
-
-    if (error) {
-      toast.error("Failed to update user role");
-      return;
-    }
-
-    // Auto-create a draft company so the new employer shows up in Companies
-    if (newRole === 'employer') {
-      const companyId = await ensureCompanyForUser({
-        userId: selectedUser.id,
-        fullName: selectedUser.full_name,
-        email: selectedUser.email,
-      });
-      if (!companyId) {
-        toast.warning("Role updated, but couldn't auto-create a company stub. Add one manually from Companies.");
-      }
-    }
-
-    // Send role upgrade email if changed to employer
-    if (newRole === 'employer') {
-      try {
-        await supabase.functions.invoke("send-email", {
-          body: {
-            to: selectedUser.email,
-            templateSlug: "role-upgrade-employer",
-            data: { name: selectedUser.full_name || "" },
-            userId: selectedUser.id,
-          },
-        });
-      } catch (emailErr) {
-        console.error('Failed to send role upgrade email:', emailErr);
-      }
-    }
-
-    toast.success("User role updated successfully");
-    setSelectedUser(null);
-    fetchUsers();
-  };
-
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const deleteUser = async (user: any) => {
-    if (!confirm(`Permanently delete ${user.email}? This cannot be undone. Invoices and payments are kept.`)) return;
-    setDeletingId(user.id);
-    try {
-      const { data, error } = await supabase.functions.invoke('admin-delete-user', { body: { user_id: user.id } });
-      let message = (data as any)?.error || error?.message;
-      const ctx = (error as any)?.context;
-      if (ctx?.json) { try { message = (await ctx.clone().json())?.error || message; } catch { /* keep */ } }
-      if (error || (data as any)?.error) { toast.error(message || 'Failed to delete user'); return; }
-      toast.success(`${user.email} deleted`);
-      setUsers((prev) => prev.filter((u) => u.id !== user.id));
-    } finally { setDeletingId(null); }
-  };
-
-  const resetUserPassword = async (user: any) => {
-    if (!confirm(`Reset password for ${user.email} to "Login123"?`)) return;
-
-    setResettingUserId(user.id);
-    try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const accessToken = sessionData.session?.access_token;
-      if (!accessToken) {
-        toast.error("Your admin session expired. Sign in again before resetting passwords.");
-        return;
-      }
-
-      const { data, error } = await supabase.functions.invoke('admin-reset-password', {
-        body: { email: user.email, password: 'Login123' },
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-
-      if (error || (data as any)?.error) {
-        let message = (data as any)?.error || error?.message || 'Failed to reset password';
-        const context = (error as any)?.context;
-        if (context?.json) {
-          try {
-            const body = await context.clone().json();
-            message = body?.error || message;
-          } catch {
-            // Keep the original function error message.
-          }
-        }
-        toast.error(message);
-        return;
-      }
-
-      toast.success(`Password reset to Login123 for ${user.email}`);
-    } finally {
-      setResettingUserId(null);
-    }
-  };
-
-  const impersonateUser = async (user: any) => {
-    const role = user.user_roles?.[0]?.role;
-    if (role === 'admin') {
-      toast.error("Cannot impersonate another admin.");
-      return;
-    }
-    if (!confirm(`Sign in as ${user.email}? You'll see the app exactly as they do. Use the banner at the top to return to your admin account. This action is logged.`)) return;
-
-    setImpersonatingId(user.id);
-    try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const adminAccess = sessionData.session?.access_token;
-      const adminRefresh = sessionData.session?.refresh_token;
-      if (!adminAccess || !adminRefresh) {
-        toast.error("Your admin session expired. Sign in again.");
-        return;
-      }
-
-      const { data, error } = await supabase.functions.invoke('admin-impersonate', {
-        body: { target_user_id: user.id },
-        headers: { Authorization: `Bearer ${adminAccess}` },
-      });
-      if (error || (data as any)?.error) {
-        toast.error((data as any)?.error || error?.message || 'Impersonation failed');
-        return;
-      }
-
-      const hashed_token = (data as any)?.hashed_token;
-      if (!hashed_token) {
-        toast.error('No session token returned.');
-        return;
-      }
-
-      // Save admin tokens BEFORE switching session
-      setImpersonationState({
-        admin_access_token: adminAccess,
-        admin_refresh_token: adminRefresh,
-        target_email: user.email,
-        target_name: user.full_name || user.email,
-      });
-
-      const { error: otpError } = await supabase.auth.verifyOtp({
-        type: 'magiclink',
-        token_hash: hashed_token,
-      });
-      if (otpError) {
-        setImpersonationState(null);
-        toast.error(`Failed to start impersonation: ${otpError.message}`);
-        return;
-      }
-
-      toast.success(`Signed in as ${user.email}`);
-      // Send to homepage so they land where the user normally would
-      window.location.href = '/';
-    } finally {
-      setImpersonatingId(null);
-    }
-  };
-
-  const filteredUsers = users.filter(user => {
-    const matchesSearch = 
-      user.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      user.email?.toLowerCase().includes(searchTerm.toLowerCase());
-    
-    if (roleFilter === "all") return matchesSearch;
-    
-    const userRole = user.user_roles?.[0]?.role;
-    return matchesSearch && userRole === roleFilter;
-  });
-
-  const getRoleBadgeVariant = (role: string) => {
-    switch(role) {
-      case 'admin': return 'destructive';
-      case 'employer': return 'default';
-      case 'job_seeker': return 'secondary';
-      default: return 'outline';
-    }
-  };
+  const tabs: { key: View; label: string; count: number }[] = [
+    { key: "all", label: "Everyone", count: users.length }, { key: "job_seeker", label: "Job seekers", count: stats.seekers },
+    { key: "employer", label: "Employers", count: stats.employers }, { key: "admin", label: "Admins", count: stats.admins },
+    { key: "nocv", label: "No CV yet", count: stats.noCv },
+  ];
 
   return (
-    <ErrorBoundary>
-      <div className="p-6 space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">User Management</h1>
-        <p className="text-muted-foreground mt-1">Manage user accounts and roles</p>
-      </div>
+    <AdminPage>
+      <PageHeader title="Users" sub="Everyone with an account on jobs.al." actions={<button type="button" className={btn} onClick={() => exportRows(filtered)}><Download className="h-4 w-4" />Export CSV</button>} />
+      <StatGrid>
+        <StatCard label="Job seekers" value={stats.seekers} hint={`+${stats.seekers30} in the last 30 days`} active={view === "job_seeker"} onClick={() => setView("job_seeker")} />
+        <StatCard label="Employers" value={stats.employers} hint={`+${stats.employers30} in the last 30 days`} active={view === "employer"} onClick={() => setView("employer")} />
+        <StatCard label="With a CV" value={stats.withCv} hint={`of ${stats.seekers} job seekers`} active={view === "nocv"} onClick={() => setView("nocv")} />
+        <StatCard label="Signed up this week" value={stats.week} hint={`${stats.weekSeekers} seekers, ${stats.weekEmployers} employers`} active={joined === "7"} onClick={() => { setView("all"); setJoined(joined === "7" ? "any" : "7"); }} />
+      </StatGrid>
 
-      {/* Filters */}
       <Card>
-        <CardContent className="pt-6">
-          <div className="flex gap-4">
-            <div className="flex-1 relative">
-              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search users by name or email..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10"
-              />
-            </div>
-            <Select value={roleFilter} onValueChange={setRoleFilter}>
-              <SelectTrigger className="w-[180px]">
-                <SelectValue placeholder="Filter by role" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Roles</SelectItem>
-                <SelectItem value="admin">Admins</SelectItem>
-                <SelectItem value="employer">Employers</SelectItem>
-                <SelectItem value="job_seeker">Job Seekers</SelectItem>
-              </SelectContent>
-            </Select>
+        <Tabs tabs={tabs} value={view} onChange={setView} />
+        <FilterBar>
+          <label className={cn(inputCls, "flex flex-[1_1_240px] items-center gap-2")}>
+            <Search className="h-4 w-4 text-muted-foreground" />
+            <input value={search} onChange={(e) => { setSearch(e.target.value); if (params.get("q")) setParams({}, { replace: true }); }} placeholder="Search name or email" className="h-full min-w-0 flex-1 bg-transparent outline-none" />
+            {search && <button type="button" aria-label="Clear" onClick={() => { setSearch(""); setParams({}, { replace: true }); }}><X className="h-4 w-4 text-muted-foreground" /></button>}
+          </label>
+          <Select value={joined} onValueChange={setJoined}>
+            <SelectTrigger className="h-[38px] w-[170px] rounded-[10px]"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="any">Joined: any time</SelectItem><SelectItem value="7">Last 7 days</SelectItem>
+              <SelectItem value="30">Last 30 days</SelectItem><SelectItem value="90">Last 90 days</SelectItem>
+            </SelectContent>
+          </Select>
+        </FilterBar>
+        <BulkBar count={selected.size} onClear={() => setSelected(new Set())}>
+          <button type="button" className={bulkBtn} onClick={emailSelected}><Mail className="h-3.5 w-3.5" />Email</button>
+          <button type="button" className={bulkBtn} onClick={() => exportRows(users.filter((u) => selected.has(u.id)))}><Download className="h-3.5 w-3.5" />Export</button>
+        </BulkBar>
+        {isLoading ? <p className="p-6 text-sm text-muted-foreground">Loading users…</p> : filtered.length === 0 ? <Empty title="No users found">Try another search or tab.</Empty> : (
+          <div className="overflow-x-auto">
+            <table className={tableCls}>
+              <thead className={theadCls}><tr>
+                <th className={cn(th, "w-10")}><input type="checkbox" aria-label="Select page" checked={allOnPage} onChange={() => setSelected((s) => { const n = new Set(s); shown.forEach((u) => (allOnPage ? n.delete(u.id) : n.add(u.id))); return n; })} /></th>
+                <th className={th}>Person</th><th className={th}>Role</th><th className={cn(th, "hidden sm:table-cell")}>Joined</th>
+                <th className={cn(th, "hidden sm:table-cell")}>Applied</th><th className={cn(th, "hidden sm:table-cell")}>CV</th><th className={cn(th, "hidden lg:table-cell")}>Package</th><th className={th} />
+              </tr></thead>
+              <tbody>
+                {shown.map((u) => (
+                  <tr key={u.id} className={cn(trCls, "cursor-pointer")} onClick={() => setOpenId(u.id)}>
+                    <td className={td} onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${u.email}`} checked={selected.has(u.id)} onChange={() => toggle(u.id)} /></td>
+                    <td className={td}><Who name={u.full_name || u.email.split("@")[0]} sub={u.email} src={u.avatar_url} /></td>
+                    <td className={td}><Tag tone={ROLE_TONE[u.role]}>{ROLE_LABEL[u.role]}</Tag></td>
+                    <td className={cn(td, "hidden whitespace-nowrap text-muted-foreground sm:table-cell")} title={fmtDay(u.created_at)}>{ago(u.created_at)}</td>
+                    <td className={cn(td, "hidden sm:table-cell")}>{u.role === "employer" ? <span className="text-muted-foreground">·</span> : u.applications}</td>
+                    <td className={cn(td, "hidden sm:table-cell")}>{u.resumes.length ? <Tag tone="green">Has CV</Tag> : u.role === "employer" ? <span className="text-muted-foreground">·</span> : <span className="text-[13px] text-muted-foreground">No CV</span>}</td>
+                    <td className={cn(td, "hidden lg:table-cell")}>{u.sub ? <Tag tone={u.sub.status === "active" ? "purple" : "gray"}>{u.sub.tier}</Tag> : <span className="text-muted-foreground">·</span>}</td>
+                    <td className={cn(td, "text-right")} onClick={(e) => e.stopPropagation()}>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger aria-label="More" className="inline-flex h-8 w-8 items-center justify-center rounded-lg hover:bg-[#F1EFEB]"><MoreHorizontal className="h-4 w-4" /></DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-52">
+                          <DropdownMenuItem onClick={() => setOpenId(u.id)}>Open details</DropdownMenuItem>
+                          <DropdownMenuItem asChild><a href={`mailto:${u.email}`}><Mail className="mr-2 h-4 w-4" />Send email</a></DropdownMenuItem>
+                          {u.role !== "admin" && <DropdownMenuItem onClick={() => impersonate(u)}><LogIn className="mr-2 h-4 w-4" />Log in as user</DropdownMenuItem>}
+                          <DropdownMenuItem onClick={() => resetPassword(u)}><KeyRound className="mr-2 h-4 w-4" />Reset password</DropdownMenuItem>
+                          {u.role !== "admin" && (<><DropdownMenuSeparator /><DropdownMenuItem onClick={() => deleteUser(u)} className="text-brand-red"><Trash2 className="mr-2 h-4 w-4" />Delete user</DropdownMenuItem></>)}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </CardContent>
+        )}
+        <Pager page={page} pages={pages} total={filtered.length} from={(page - 1) * PAGE + 1} to={Math.min(page * PAGE, filtered.length)} onPage={setPage} />
       </Card>
 
-      {/* Users Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Users ({filteredUsers.length})</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <LoadingState type="table" rows={8} />
-          ) : filteredUsers.length === 0 ? (
-            <EmptyState
-              icon={UsersIcon}
-              title="No users found"
-              description="There are no users matching your search criteria."
-            />
-          ) : (
-            <Table>
-                <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Joined</TableHead>
-                  <TableHead>Applications</TableHead>
-                  <TableHead>Resume</TableHead>
-                  <TableHead>Subscription</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                 {filteredUsers.map((user) => {
-                  const role = user.user_roles?.[0]?.role || 'none';
-                  const subscription = user.subscriptions?.[0];
-                  const applicationsCount = user.applications_count || 0;
+      <Sheet open={!!open} onOpenChange={(v) => !v && setOpenId(null)}>
+        <SheetContent className="w-full overflow-y-auto p-0 sm:max-w-[440px]">
+          {open && <UserPanel u={open} busy={busy} onRole={(r) => changeRole(open, r)} onReset={() => resetPassword(open)} onLogin={() => impersonate(open)} onDelete={() => deleteUser(open)} />}
+        </SheetContent>
+      </Sheet>
+    </AdminPage>
+  );
+}
 
-                  return (
-                    <TableRow key={user.id} className="cursor-pointer hover:bg-muted/50">
-                      <TableCell>
-                        <div className="font-medium">{user.full_name || 'N/A'}</div>
-                      </TableCell>
-                      <TableCell>{user.email}</TableCell>
-                      <TableCell>
-                        <Badge variant={getRoleBadgeVariant(role)}>
-                          {role}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {new Date(user.created_at).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline">{applicationsCount}</Badge>
-                      </TableCell>
-                      <TableCell>
-                        {user.resumes && user.resumes.length > 0 ? (
-                          <div className="flex flex-col gap-1">
-                            {user.resumes.slice(0, 2).map((resume: any) => (
-                              <div key={resume.id} className="flex items-center gap-1">
-                                {resume.resume_file_url ? (
-                                  <a
-                                    href={resume.resume_file_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="flex items-center gap-1 text-xs text-primary hover:underline"
-                                    title={resume.title}
-                                  >
-                                    <FileText className="h-3 w-3" />
-                                    <span className="max-w-[80px] truncate">{resume.title}</span>
-                                    <ExternalLink className="h-3 w-3" />
-                                  </a>
-                                ) : (
-                                  <span className="flex items-center gap-1 text-xs text-muted-foreground" title="Builder resume (no file)">
-                                    <FileText className="h-3 w-3" />
-                                    <span className="max-w-[80px] truncate">{resume.title}</span>
-                                  </span>
-                                )}
-                              </div>
-                            ))}
-                            {user.resumes.length > 2 && (
-                              <span className="text-xs text-muted-foreground">+{user.resumes.length - 2} more</span>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">None</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {subscription ? (
-                          <Badge variant={subscription.status === 'active' ? 'default' : 'secondary'}>
-                            {subscription.tier}
-                          </Badge>
-                        ) : (
-                          <span className="text-muted-foreground text-sm">None</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex gap-2">
-                        <Dialog>
-                          <DialogTrigger asChild>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => {
-                                setSelectedUser(user);
-                                setNewRole(role);
-                              }}
-                            >
-                              <UserCog className="h-4 w-4" />
-                            </Button>
-                          </DialogTrigger>
-                          <DialogContent>
-                            <DialogHeader>
-                              <DialogTitle>Change User Role</DialogTitle>
-                              <DialogDescription>
-                                Update the role for {user.full_name || user.email}
-                              </DialogDescription>
-                            </DialogHeader>
-                            <div className="py-4">
-                              <Select value={newRole} onValueChange={setNewRole}>
-                                <SelectTrigger>
-                                  <SelectValue placeholder="Select new role" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="admin">Admin</SelectItem>
-                                  <SelectItem value="employer">Employer</SelectItem>
-                                  <SelectItem value="job_seeker">Job Seeker</SelectItem>
-                                  <SelectItem value="editor">Editor</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                            <DialogFooter>
-                              <Button onClick={changeUserRole}>Update Role</Button>
-                            </DialogFooter>
-                          </DialogContent>
-                        </Dialog>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          title="Reset password to Login123"
-                          disabled={resettingUserId === user.id}
-                          onClick={() => resetUserPassword(user)}
-                        >
-                          <KeyRound className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          title="Sign in as this user (logged & reversible)"
-                          disabled={impersonatingId === user.id || role === 'admin'}
-                          onClick={() => impersonateUser(user)}
-                        >
-                          <LogIn className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          title="Delete user permanently"
-                          className="text-destructive hover:text-destructive"
-                          disabled={deletingId === user.id || role === 'admin'}
-                          onClick={() => deleteUser(user)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+function UserPanel({ u, busy, onRole, onReset, onLogin, onDelete }: { u: U; busy: string | null; onRole: (r: Role) => void; onReset: () => void; onLogin: () => void; onDelete: () => void }) {
+  const { data: apps = [] } = useQuery({
+    queryKey: ["admin-user-apps", u.id], enabled: u.applications > 0,
+    queryFn: async () => {
+      const { data } = await supabase.from("applications").select("id, status, viewed_at, created_at, job_id").eq("applicant_id", u.id).order("created_at", { ascending: false }).limit(8);
+      const ids = [...new Set((data || []).map((a) => a.job_id))];
+      const { data: jobs } = ids.length ? await supabase.from("jobs").select("id, title, companies(name)").in("id", ids) : { data: [] as any[] };
+      return (data || []).map((a) => { const j: any = (jobs || []).find((x: any) => x.id === a.job_id); return { ...a, title: j?.title ?? "Job removed", company: j?.companies?.name ?? "" }; });
+    },
+  });
+  const seen = (a: any) => a.viewed_at || a.status !== "applied";
+  return (
+    <div className="flex flex-col">
+      <div className="flex items-start gap-3.5 border-b border-border px-6 py-5">
+        <Avatar name={u.full_name || u.email} src={u.avatar_url} size={44} />
+        <div className="min-w-0 flex-1">
+          <SheetTitle className="font-display text-xl font-bold">{u.full_name || u.email.split("@")[0]}</SheetTitle>
+          <p className="truncate text-[13px] text-muted-foreground">{u.email}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5"><Tag tone={ROLE_TONE[u.role]}>{ROLE_LABEL[u.role]}</Tag>{u.resumes.length > 0 && <Tag tone="green">Has CV</Tag>}{u.sub && <Tag tone="purple">{u.sub.tier}</Tag>}</div>
+        </div>
+      </div>
+      <div className="flex flex-col gap-5 px-6 py-5">
+        <div className="grid grid-cols-2 gap-2">
+          <a href={`mailto:${u.email}`} className={btnSm}><Mail className="h-3.5 w-3.5" />Send email</a>
+          <button type="button" className={btnSm} disabled={u.role === "admin" || busy === "login"} onClick={onLogin}><LogIn className="h-3.5 w-3.5" />Log in as user</button>
+          <button type="button" className={btnSm} disabled={busy === "reset"} onClick={onReset}><KeyRound className="h-3.5 w-3.5" />Reset password</button>
+          <button type="button" className={btnSm} disabled={!u.resumes[0]?.resume_file_url} title={u.resumes.length && !u.resumes[0].resume_file_url ? "Made in the CV builder, no file" : undefined} onClick={() => u.resumes[0]?.resume_file_url && openResume(u.resumes[0].resume_file_url)}><FileText className="h-3.5 w-3.5" />Open CV</button>
+        </div>
+        <div className="text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">Account</div>
+        <dl className="grid grid-cols-[110px_1fr] items-center gap-x-3 gap-y-2.5 text-sm">
+          <dt className="text-muted-foreground">Joined</dt><dd>{fmtDay(u.created_at)}</dd>
+          <dt className="text-muted-foreground">Role</dt>
+          <dd>
+            <Select value={u.role === "none" ? undefined : u.role} onValueChange={(v) => onRole(v as Role)} disabled={busy === "role"}>
+              <SelectTrigger className="h-9 w-[170px] rounded-[10px]"><SelectValue placeholder="No role" /></SelectTrigger>
+              <SelectContent><SelectItem value="job_seeker">Job seeker</SelectItem><SelectItem value="employer">Employer</SelectItem><SelectItem value="admin">Admin</SelectItem></SelectContent>
+            </Select>
+          </dd>
+          {u.location && (<><dt className="text-muted-foreground">City</dt><dd>{u.location}</dd></>)}
+          <dt className="text-muted-foreground">CVs</dt><dd>{u.resumes.length ? u.resumes.map((r) => r.title).join(", ") : "None"}</dd>
+        </dl>
+        {u.role !== "employer" && (<>
+          <div className="text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">Applications · {u.applications}</div>
+          {u.applications === 0 ? <p className="text-sm text-muted-foreground">Hasn't applied yet.</p> : (
+            <div className="flex flex-col gap-2.5">
+              {apps.map((a: any) => (
+                <div key={a.id} className="flex items-start justify-between gap-3 text-sm">
+                  <span className="min-w-0"><strong className="block truncate">{a.title}</strong><span className="text-[13px] text-muted-foreground">{[a.company, ago(a.created_at)].filter(Boolean).join(" · ")}</span></span>
+                  <Tag tone={seen(a) ? "green" : "amber"}>{seen(a) ? "Seen" : "Not seen"}</Tag>
+                </div>
+              ))}
+              {u.applications > apps.length && apps.length > 0 && <p className="text-[13px] text-muted-foreground">and {u.applications - apps.length} more</p>}
+            </div>
           )}
-        </CardContent>
-      </Card>
+        </>)}
+        {u.role !== "admin" && (
+          <div className="mt-1 flex items-center justify-between gap-3 rounded-xl border border-[#F3C9CC] bg-[#FFF8F8] p-3.5">
+            <span className="text-[13px]"><strong className="block text-[#A8141F]">Delete user</strong><span className="text-muted-foreground">Removes the account, CV and applications.</span></span>
+            <button type="button" disabled={busy === "delete"} onClick={onDelete} className={cn(btnSm, "border-[#F3C9CC] text-[#A8141F]")}><Trash2 className="h-3.5 w-3.5" />Delete</button>
+          </div>
+        )}
+      </div>
     </div>
-    </ErrorBoundary>
   );
 }

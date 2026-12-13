@@ -14,6 +14,7 @@ import { AdminLanguageProvider } from "@/contexts/LanguageContext";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import AdminSearchBox from "@/components/admin/AdminSearchBox";
 
 type Icon = React.ComponentType<{ className?: string }>;
 interface NavItem { title: string; url: string; icon: Icon; badge?: "verify"; sub?: { title: string; url: string }[] }
@@ -244,6 +245,7 @@ export default function AdminLayout() {
             <button type="button" onClick={() => setMenuOpen(true)} aria-label="Open menu" className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-border bg-white lg:hidden">
               <Menu className="h-5 w-5" />
             </button>
+            <AdminSearchBox />
             <span className="flex-1" />
             <a href="/" target="_blank" rel="noreferrer" className="hidden items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink sm:flex">
               View site <ExternalLink className="h-3.5 w-3.5" />

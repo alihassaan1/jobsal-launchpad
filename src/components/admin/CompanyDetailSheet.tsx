@@ -8,7 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { KeyRound, Loader2, Plus, Trash2, Copy, ExternalLink } from "lucide-react";
+import { KeyRound, Loader2, Plus, Trash2, Copy, ExternalLink, ClipboardList } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Link } from "@/lib/router";
+import { Avatar, Tag, btnSm } from "@/components/admin/ui";
 import { toast } from "sonner";
 
 type Member = { user_id: string; role: string; email?: string | null; full_name?: string | null; joined?: string };
@@ -121,37 +124,65 @@ export function CompanyDetailSheet({ company, open, onOpenChange, onChanged }: {
   const activeJobs = jobs.filter((j) => j.is_active);
   const payLink = (o: any) => `https://jobs.al/pay/${o.id}?t=${o.pay_token}`;
 
+  const toggleVerified = async () => {
+    setBusy("verify");
+    const { error } = await supabase.from("companies").update({ is_verified: !company.is_verified }).eq("id", company.id);
+    setBusy(null);
+    if (error) { toast.error("Could not change the verified badge"); return; }
+    company.is_verified = !company.is_verified;
+    toast.success(company.is_verified ? "Company verified" : "Verified badge removed");
+    onChanged();
+  };
+  const livePackage = offers.find((o) => o.status === "paid" && new Date(o.expires_at) > new Date());
+  const pendingOffer = offers.find((o) => o.status === "offered");
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full sm:max-w-2xl overflow-y-auto">
+      <SheetContent className="w-full overflow-y-auto p-0 sm:max-w-[560px]">
         {company && (
           <>
-            <SheetHeader>
-              <SheetTitle className="flex items-center gap-2 flex-wrap">
-                {company.name}
-                {company.is_verified ? <Badge>Verified</Badge> : <Badge variant="secondary">Unverified</Badge>}
-              </SheetTitle>
-              <SheetDescription>
-                {company.location || "No location"} · {members.length} users · {activeJobs.length} active jobs
-                {company.slug && (<> · <a className="underline" href={`/companies/${company.slug}`} target="_blank" rel="noreferrer">Public page</a></>)}
-              </SheetDescription>
-              <div>
-                <Button size="sm" variant="outline" className="text-destructive" disabled={busy === "delete"} onClick={deleteCompany}>
-                  <Trash2 className="h-4 w-4 mr-1" />Delete company
-                </Button>
+            <SheetHeader className="flex-row items-start gap-3.5 space-y-0 border-b border-border px-6 py-5 text-left">
+              <Avatar name={company.name} src={company.logo_url} size={44} />
+              <div className="min-w-0 flex-1">
+                <SheetTitle className="font-display text-xl font-bold">{company.name}</SheetTitle>
+                <SheetDescription className="text-[13px]">
+                  {[company.location, company.industry, `joined ${fmt(company.created_at)}`].filter(Boolean).join(" · ")}
+                </SheetDescription>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {company.is_verified ? <Tag tone="green">Verified</Tag> : <Tag tone="amber">Not verified</Tag>}
+                  {livePackage ? <Tag tone="purple">{livePackage.package_name || "Private package"}</Tag> : company.package_label ? <Tag tone="purple">{company.package_label}</Tag> : null}
+                </div>
               </div>
             </SheetHeader>
+
+            <div className="flex flex-col gap-4 px-6 py-5">
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-border px-3.5 py-3">
+                <span className="text-[13px]"><strong className="block text-sm text-ink">Verified badge</strong><span className="text-muted-foreground">Shown on the company page and its jobs</span></span>
+                <Switch checked={!!company.is_verified} disabled={busy === "verify"} onCheckedChange={toggleVerified} aria-label="Verified badge" />
+              </div>
+              {livePackage && (
+                <div className="flex flex-col gap-2 rounded-xl bg-paper p-3.5">
+                  <div className="flex justify-between gap-2 text-sm"><strong>{livePackage.package_name || "Private package"}</strong><span className="text-[13px] text-muted-foreground">until {fmt(livePackage.expires_at)}</span></div>
+                  <div className="h-2 overflow-hidden rounded-full bg-border"><div className="h-full bg-ink" style={{ width: `${Math.min(100, (livePackage.credits_used / Math.max(1, livePackage.credit_limit)) * 100)}%` }} /></div>
+                  <span className="text-[13px] text-muted-foreground">{livePackage.credits_used} of {livePackage.credit_limit} job posts used</span>
+                </div>
+              )}
+              {pendingOffer && <p className="rounded-xl bg-[#E2ECF8] px-3.5 py-3 text-[13px] text-[#1F5FA8]">Offer "{pendingOffer.package_name}" is waiting for payment. Copy its pay link from the Package tab.</p>}
+              <div className="flex flex-wrap gap-2">
+                {company.slug && <a className={btnSm} href={`/companies/${company.slug}`} target="_blank" rel="noreferrer"><ExternalLink className="h-3.5 w-3.5" />Public page</a>}
+                <Link className={btnSm} to={`/admin/applications?company=${company.id}`}><ClipboardList className="h-3.5 w-3.5" />Applications</Link>
+                <Link className={btnSm} to="/admin/subscriptions"><Plus className="h-3.5 w-3.5" />Create an offer</Link>
+              </div>
 
             {loading ? (
               <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin" /></div>
             ) : (
-              <Tabs defaultValue="users" className="mt-6">
-                <TabsList className="grid grid-cols-3 w-full">
-                  <TabsTrigger value="users">Users ({members.length})</TabsTrigger>
+              <Tabs defaultValue="users" className="mt-1">
+                <TabsList className="grid w-full grid-cols-3">
+                  <TabsTrigger value="users">People ({members.length})</TabsTrigger>
                   <TabsTrigger value="package">Package</TabsTrigger>
-                  <TabsTrigger value="jobs">Jobs ({jobs.length})</TabsTrigger>
+                  <TabsTrigger value="jobs">Jobs ({activeJobs.length} live)</TabsTrigger>
                 </TabsList>
-
                 <TabsContent value="users" className="space-y-3 mt-4">
                   <div className="flex justify-end">
                     <Button size="sm" onClick={() => setAddOpen(true)}><Plus className="h-4 w-4 mr-1" />Add user</Button>
@@ -228,6 +259,11 @@ export function CompanyDetailSheet({ company, open, onOpenChange, onChanged }: {
                 </TabsContent>
               </Tabs>
             )}
+              <div className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-[#F3C9CC] bg-[#FFF8F8] p-3.5">
+                <span className="text-[13px]"><strong className="block text-[#A8141F]">Delete company</strong><span className="text-muted-foreground">Removes its page and unpaid jobs. Invoices are kept.</span></span>
+                <button type="button" disabled={busy === "delete"} onClick={deleteCompany} className={btnSm + " border-[#F3C9CC] text-[#A8141F]"}><Trash2 className="h-3.5 w-3.5" />Delete</button>
+              </div>
+            </div>
           </>
         )}
 

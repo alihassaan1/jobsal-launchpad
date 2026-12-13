@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { FileText, Loader2, MoreHorizontal, Search, X } from "lucide-react";
 import { toast } from "sonner";
+import { openResume } from "@/lib/adminFiles";
 import { LoadingState } from "@/components/admin/LoadingState";
 import RemindEmployersDialog, { ReminderTarget } from "@/components/admin/RemindEmployersDialog";
 import { AdminApplication, applicationStats, filterApplications, groupByApplicant, isViewed, loadAllApplications, unreadByCompany } from "@/lib/adminApplications";
@@ -39,27 +40,6 @@ const statusLabel = (s: string) => (s === "applied" ? "New" : s.charAt(0).toUppe
 type View = "all" | "stale" | "today" | "shortlisted" | "hired";
 type DateRange = "any" | "today" | "7" | "30" | "custom";
 
-async function openResume(ref: string) {
-  const win = window.open("", "_blank");
-  try {
-    const idx = ref.indexOf("/resumes/");
-    const path = idx >= 0 ? ref.substring(idx + 9) : ref;
-    let url: string;
-    if (path.startsWith("resumes/")) {
-      const { data, error } = await supabase.functions.invoke("r2-storage", { body: { action: "presign_get", key: path } });
-      if (error || !data?.url) throw new Error(data?.error || "Could not open CV");
-      url = data.url;
-    } else {
-      const { data, error } = await supabase.storage.from("resumes").createSignedUrl(path, 600);
-      if (error || !data?.signedUrl) throw new Error("Could not open CV");
-      url = data.signedUrl;
-    }
-    if (win) win.location.href = url; else window.location.href = url;
-  } catch (e: any) {
-    win?.close();
-    toast.error(e.message || "Could not open CV");
-  }
-}
 
 export default function AdminApplications() {
   const [params, setParams] = useSearchParams();
