@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Bookmark, Share2, Building2, Facebook, Eye, Users as UsersIcon, Clock } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useSocialLinks } from "@/hooks/useSocialLinks";
 import { useEffect, useState } from "react";
 import ApplyToJobDialog from "@/components/ApplyToJobDialog";
 import { Helmet } from "react-helmet";
@@ -48,6 +49,7 @@ const JobDetail = () => {
   const navigate = useNavigate();
   const { user, userRole } = useAuth();
   const { L } = useLanguage();
+  const { social_facebook: fbUrl } = useSocialLinks();
   const queryClient = useQueryClient();
   const [isApplyDialogOpen, setIsApplyDialogOpen] = useState(false);
   const [alertEmail, setAlertEmail] = useState("");
@@ -365,6 +367,7 @@ const JobDetail = () => {
                   </>
                 )}
               </form>
+              {fbUrl && (
               <div className="relative hidden flex-1 basis-[280px] overflow-hidden rounded-[20px] border border-border bg-white p-[22px] min-[1025px]:hidden lg:flex lg:flex-col lg:gap-3.5">
                 <span aria-hidden="true" className="absolute -bottom-16 -right-11 h-[130px] w-[130px] rounded-full bg-[#EAF2FE]" />
                 <div className="relative flex items-center gap-3">
@@ -374,10 +377,11 @@ const JobDetail = () => {
                     <span className="text-[13px] text-ink-soft"><strong className="text-ink">4,000</strong> {L("persona e ndjekin tashmë", "people already follow")}</span>
                   </span>
                 </div>
-                <a href="https://www.facebook.com/jobs.al" target="_blank" rel="noreferrer" className="relative flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#1877F2] font-semibold text-white">
+                <a href={fbUrl} target="_blank" rel="noreferrer" className="relative flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#1877F2] font-semibold text-white">
                   {L("Ndiqni në Facebook", "Follow on Facebook")}
                 </a>
               </div>
+              )}
             </div>
           </article>
 
@@ -411,6 +415,7 @@ const JobDetail = () => {
 
             <BannerSlot placement="job_detail_sidebar" />
 
+            {fbUrl && (
             <div className="relative flex flex-col gap-3.5 overflow-hidden rounded-[20px] border border-border bg-white p-[22px]">
               <span aria-hidden="true" className="absolute -bottom-16 -right-11 h-[130px] w-[130px] rounded-full bg-[#EAF2FE]" />
               <div className="relative flex items-center gap-3">
@@ -423,10 +428,11 @@ const JobDetail = () => {
               <p className="relative m-0 text-sm leading-relaxed text-ink-soft">
                 {L("Ndajeni këtë punë, ose ndiqni jobs.al për të parë punë të reja çdo ditë në Facebook.", "Share this job, or follow jobs.al to see new jobs in your Facebook feed every day.")}
               </p>
-              <a href="https://www.facebook.com/jobs.al" target="_blank" rel="noreferrer" className="relative flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#1877F2] font-semibold text-white">
+              <a href={fbUrl} target="_blank" rel="noreferrer" className="relative flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#1877F2] font-semibold text-white">
                 {L("Ndiqni në Facebook", "Follow on Facebook")}
               </a>
             </div>
+            )}
           </aside>
         </div>
 

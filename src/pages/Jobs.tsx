@@ -8,6 +8,7 @@ import { useSearchParams } from "react-router-dom";
 import { Link, useNavigate } from "@/lib/router";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useSocialLinks } from "@/hooks/useSocialLinks";
 import { Helmet } from "react-helmet";
 import { JOB_CATEGORIES, ALBANIAN_CITIES } from "@/lib/i18n";
 import Navigation from "@/components/Navigation";
@@ -47,6 +48,7 @@ const Jobs = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { language, t, L } = useLanguage();
+  const { social_facebook: fbUrl } = useSocialLinks();
   const [searchParams] = useSearchParams();
 
   const [searchTerm, setSearchTerm] = useState(searchParams.get("q") || "");
@@ -225,6 +227,7 @@ const Jobs = () => {
               </a>
             </div>
 
+            {fbUrl && (
             <div className="relative flex flex-col gap-3.5 overflow-hidden rounded-[20px] border border-border bg-white p-5">
               <span aria-hidden="true" className="absolute -bottom-16 -right-11 h-[130px] w-[130px] rounded-full bg-[#EAF2FE]" />
               <div className="relative flex items-center gap-3">
@@ -234,10 +237,11 @@ const Jobs = () => {
                   <span className="text-[13px] text-ink-soft"><strong className="text-ink">4,000</strong> {L("persona e ndjekin tashmë", "people already follow")}</span>
                 </span>
               </div>
-              <a href="https://www.facebook.com/jobs.al" target="_blank" rel="noreferrer" className="relative flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#1877F2] font-semibold text-white">
+              <a href={fbUrl} target="_blank" rel="noreferrer" className="relative flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#1877F2] font-semibold text-white">
                 {L("Ndiqni në Facebook", "Follow on Facebook")}
               </a>
             </div>
+            )}
           </aside>
 
           {/* Results */}

@@ -7,11 +7,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 import { Mail, CreditCard, Palette, Globe, FileText, Share2 } from "lucide-react";
 
 export default function AdminSettings() {
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     fetchSettings();
@@ -49,6 +51,12 @@ export default function AdminSettings() {
   };
 
   const handleSaveSection = async (section: string, keys: string[]) => {
+    // Social links are used as-is in the site footer, the Facebook cards and every email.
+    const badLink = keys.find((k) => k.startsWith('social_') && (settings[k] || '').trim() && !/^https:\/\/\S+$/i.test((settings[k] || '').trim()));
+    if (badLink) {
+      toast.error('Social links must be full addresses starting with https://');
+      return;
+    }
     let success = true;
     for (const key of keys) {
       const result = await updateSetting(key, settings[key] || '');
@@ -56,6 +64,7 @@ export default function AdminSettings() {
     }
     
     if (success) {
+      if (keys.some((k) => k.startsWith('social_'))) queryClient.invalidateQueries({ queryKey: ['social-links'] });
       toast.success(`${section} settings saved successfully`);
     }
   };
@@ -351,7 +360,7 @@ export default function AdminSettings() {
           <Card>
             <CardHeader>
               <CardTitle>Social Media Links</CardTitle>
-              <CardDescription>URLs shown in the site footer. Leave blank to hide an icon.</CardDescription>
+              <CardDescription>Used everywhere: the site footer, the Facebook follow cards and the footer of every email. Leave one blank to hide it. Emails pick up a change within 5 minutes.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {[

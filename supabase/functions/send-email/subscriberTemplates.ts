@@ -1,7 +1,7 @@
 // Emails for public job-alert subscribers (Albanian or English, by data.language)
 // and English versions of alerts that admins receive.
 // All values in `data` are already HTML-escaped by sanitizeEmailData.
-import { EMAIL_ASSETS, button, details, fmtDate, h1, initialsTile, link, p, wrapEmail } from "../_shared/emailLayout.ts";
+import { EMAIL_ASSETS, FACEBOOK_URL_TOKEN, FB_BOX_END, FB_BOX_START, button, details, fmtDate, h1, initialsTile, link, p, wrapEmail } from "../_shared/emailLayout.ts";
 
 type D = Record<string, string>;
 type T = { subject: string; html: string };
@@ -32,12 +32,12 @@ ${j.salary ? `<div style="margin-top:8px;"><span style="display:inline-block;fon
 }
 
 function facebookBox(en: boolean): string {
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0 0;border-radius:16px;background:#F0F5FE;"><tr>
+  return `${FB_BOX_START}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0 0;border-radius:16px;background:#F0F5FE;"><tr>
 <td valign="middle" style="width:56px;padding:18px 0 18px 18px;"><img src="${EMAIL_ASSETS}/facebook-blue.png" width="40" height="40" alt="Facebook" style="display:block;border:0;border-radius:20px;background:#1877F2;"></td>
 <td valign="middle" style="padding:18px 14px;font-family:${FONT};"><div style="font-size:15px;font-weight:700;color:${INK};">${en ? "Follow Jobs.al on Facebook" : "Ndiqni Jobs.al në Facebook"}</div>
 <div style="font-size:13px;color:${MUTED};margin-top:2px;">${en ? "New jobs there every day, before Monday's email." : "Punë të reja atje çdo ditë, para emailit të së hënës."}</div></td>
-<td valign="middle" align="right" style="padding:18px 18px 18px 0;"><a href="https://www.facebook.com/jobs.al" style="display:inline-block;background:#1877F2;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:13px;padding:10px 14px;border-radius:10px;white-space:nowrap;">${en ? "Follow" : "Ndiqni"}</a></td>
-</tr></table>`;
+<td valign="middle" align="right" style="padding:18px 18px 18px 0;"><a href="${FACEBOOK_URL_TOKEN}" style="display:inline-block;background:#1877F2;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:13px;padding:10px 14px;border-radius:10px;white-space:nowrap;">${en ? "Follow" : "Ndiqni"}</a></td>
+</tr></table>${FB_BOX_END}`;
 }
 
 export function subscriberTemplates(d: D): Record<string, T> {

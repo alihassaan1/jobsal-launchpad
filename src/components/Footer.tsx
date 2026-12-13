@@ -1,7 +1,6 @@
 import { Link } from "@/lib/router";
-import { useEffect, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { supabase } from "@/integrations/supabase/client";
+import { useSocialLinks } from "@/hooks/useSocialLinks";
 import { Facebook, Instagram, Linkedin, Twitter, Youtube, Music2 } from "lucide-react";
 import JobAlertCard from "./brand/JobAlertCard";
 import FacebookCard from "./brand/FacebookCard";
@@ -17,23 +16,7 @@ const SOCIAL_FIELDS = [
 
 export default function Footer() {
   const { t, L } = useLanguage();
-  const [socials, setSocials] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    (async () => {
-      const { data } = await supabase
-        .from("admin_settings")
-        .select("key,value")
-        .like("key", "social_%");
-      if (data) {
-        const map: Record<string, string> = {};
-        data.forEach((r: any) => {
-          if (r.value) map[r.key] = r.value;
-        });
-        setSocials(map);
-      }
-    })();
-  }, []);
+  const socials = useSocialLinks() as Record<string, string>;
 
   const activeSocials = SOCIAL_FIELDS.filter((s) => socials[s.key]);
 
@@ -83,11 +66,13 @@ export default function Footer() {
             <ul className="space-y-2 text-sm text-ink-soft">
               <li><Link to="/companies" className="transition-colors hover:text-brand-red">{t('footer.topCompanies')}</Link></li>
               <li><Link to="/blog" className="transition-colors hover:text-brand-red">{t('nav.blog')}</Link></li>
-              <li>
-                <a href="https://www.facebook.com/jobs.al" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 transition-colors hover:text-brand-red">
-                  <Facebook className="h-4 w-4 text-[#1877F2]" /> Facebook
-                </a>
-              </li>
+              {socials.social_facebook && (
+                <li>
+                  <a href={socials.social_facebook} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 transition-colors hover:text-brand-red">
+                    <Facebook className="h-4 w-4 text-[#1877F2]" /> Facebook
+                  </a>
+                </li>
+              )}
               <li><a href="mailto:info@jobs.al" className="transition-colors hover:text-brand-red">{t('footer.contactUs')}</a></li>
               <li><Link to="/privacy" className="transition-colors hover:text-brand-red">{t('footer.privacyPolicy')}</Link></li>
               <li><Link to="/terms" className="transition-colors hover:text-brand-red">{t('footer.termsOfService')}</Link></li>

@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
-import { button, h1, p, wrapEmail } from "../_shared/emailLayout.ts";
+import { button, h1, p, withSocialLinks, wrapEmail } from "../_shared/emailLayout.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -82,7 +82,7 @@ Deno.serve(async (req) => {
         from: "Jobs.al <info@jobs.al>",
         to: [email],
         subject: "Confirm your Jobs.al account / Konfirmo llogarinë",
-        html: wrapEmail(
+        html: await withSocialLinks(wrapEmail(
           h1("Konfirmoni llogarinë tuaj", "Confirm your Jobs.al account")
           + p(`Përshëndetje ${safeName},`)
           + p("Llogaria juaj u krijua. Konfirmoni emailin për ta aktivizuar.")
@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
           + button("Konfirmo llogarinë / Confirm account", confirmationUrl)
           + p(`Nëse butoni nuk funksionon, hapni këtë lidhje / If the button does not work, open this link:<br><a href="${confirmationUrl}" style="color:#E9282B;word-break:break-all;">${confirmationUrl}</a>`, true),
           { preheader: "Konfirmoni emailin për të aktivizuar llogarinë tuaj në Jobs.al.", signOff: false },
-        ),
+        )),
       }),
     });
     if (!emailResponse.ok) {

@@ -1,7 +1,7 @@
 import { useLanguage } from "@/contexts/LanguageContext";
 import { cn } from "@/lib/utils";
+import { useSocialLinks } from "@/hooks/useSocialLinks";
 
-const FB_URL = "https://www.facebook.com/jobs.al";
 
 function FbIcon({ size = 40 }: { size?: number }) {
   return (
@@ -15,6 +15,8 @@ function FbIcon({ size = 40 }: { size?: number }) {
 /** Facebook follow card, used on the homepage, blog sidebar, and job pages. */
 export default function FacebookCard({ compact = false, className }: { compact?: boolean; className?: string }) {
   const { L } = useLanguage();
+  const { social_facebook: fbUrl } = useSocialLinks();
+  if (!fbUrl) return null;
   return (
     <div className={cn("jx-lift relative flex flex-1 flex-col justify-center gap-3.5 overflow-hidden rounded-[20px] border border-border bg-white p-5", className)}>
       <span aria-hidden="true" className="absolute -bottom-16 -right-11 h-[130px] w-[130px] rounded-full bg-[#EAF2FE]" />
@@ -36,7 +38,7 @@ export default function FacebookCard({ compact = false, className }: { compact?:
         </p>
       )}
       <a
-        href={FB_URL}
+        href={fbUrl}
         target="_blank"
         rel="noreferrer"
         className="relative flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#1877F2] text-[15px] font-semibold text-white no-underline"

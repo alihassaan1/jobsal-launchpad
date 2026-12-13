@@ -9,6 +9,7 @@ import { Helmet } from "react-helmet";
 import { toast } from "sonner";
 import Navigation from "@/components/Navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useSocialLinks } from "@/hooks/useSocialLinks";
 
 const formatCategory = (cat: string) => (cat || "").replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
@@ -16,6 +17,7 @@ const BlogPost = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
   const { language, L } = useLanguage();
+  const { social_facebook: fbUrl } = useSocialLinks();
   const [post, setPost] = useState<any>(null);
   const [author, setAuthor] = useState<any>(null);
   const [relatedPosts, setRelatedPosts] = useState<any[]>([]);
@@ -344,6 +346,7 @@ const BlogPost = () => {
           </div>
 
           <aside className="flex max-w-[340px] flex-1 basis-[280px] flex-col gap-4 lg:sticky lg:top-6">
+            {fbUrl && (
             <div className="relative flex flex-col gap-3.5 overflow-hidden rounded-[20px] border border-border bg-white p-[22px]">
               <span aria-hidden="true" className="absolute -bottom-16 -right-11 h-[130px] w-[130px] rounded-full bg-[#EAF2FE]" />
               <div className="relative flex items-center gap-3">
@@ -354,8 +357,9 @@ const BlogPost = () => {
                 </span>
               </div>
               <p className="relative m-0 text-sm leading-relaxed text-ink-soft">{L("Ndiqni jobs.al në Facebook për artikuj të rinj dhe punët më të mira të ditës.", "Follow jobs.al on Facebook for new articles and the day's best jobs.")}</p>
-              <a href="https://www.facebook.com/jobs.al" target="_blank" rel="noreferrer" className="relative flex h-11 items-center justify-center rounded-[10px] bg-[#1877F2] font-semibold text-white">{L("Ndiqni në Facebook", "Follow on Facebook")}</a>
+              <a href={fbUrl} target="_blank" rel="noreferrer" className="relative flex h-11 items-center justify-center rounded-[10px] bg-[#1877F2] font-semibold text-white">{L("Ndiqni në Facebook", "Follow on Facebook")}</a>
             </div>
+            )}
             {relatedPosts.length > 0 && (
               <div className="flex flex-col gap-3 rounded-[20px] bg-paper p-[22px]">
                 <strong>{L(`Më shumë nga ${formatCategory(post.category)}`, `More ${formatCategory(post.category)}`)}</strong>

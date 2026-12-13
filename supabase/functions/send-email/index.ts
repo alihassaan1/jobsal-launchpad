@@ -4,7 +4,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { packageTemplates } from "./packageTemplates.ts";
 import { lifecycleTemplates } from "./templates.ts";
 import { adminEnglishTemplates, employerTemplates, subscriberTemplates } from "./subscriberTemplates.ts";
-import { EYEBROW_SLOT, eyebrowRow, wrapEmail } from "../_shared/emailLayout.ts";
+import { EYEBROW_SLOT, eyebrowRow, withSocialLinks, wrapEmail } from "../_shared/emailLayout.ts";
 import { requireAdmin, requireInternal } from "../_shared/auth.ts";
 import { sanitizeEmailData } from "../_shared/emailSecurity.ts";
 
@@ -132,7 +132,7 @@ serve(async (req) => {
       from: "Jobs.al <info@jobs.al>",
       to: [to],
       subject: template.subject,
-      html: template.html,
+      html: await withSocialLinks(template.html),
       ...(replyTo ? { reply_to: replyTo } : {}),
       ...(headers ? { headers } : {}),
     });

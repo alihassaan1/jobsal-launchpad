@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { button, h1, link, note, p, wrapEmail } from "../_shared/emailLayout.ts";
+import { button, h1, link, note, p, withSocialLinks, wrapEmail } from "../_shared/emailLayout.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -75,13 +75,13 @@ Deno.serve(async (req) => {
     if (insErr) return json({ error: insErr.message }, 400);
 
     // Send email via Resend
-    const html = renderEmail({
+    const html = await withSocialLinks(renderEmail({
       candidateName: candidate.full_name ?? "",
       companyName: company?.name ?? "A company on Jobs.al",
       subject,
       message,
       jobLink: job_id ? `https://jobs.al/jobs?id=${job_id}` : null,
-    });
+    }));
 
     let emailStatus = "sent";
     let emailError: string | null = null;

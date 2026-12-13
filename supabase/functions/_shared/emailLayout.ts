@@ -8,6 +8,71 @@
 export const EMAIL_ASSETS = "https://jobs.al/email";
 export const EMAIL_LOGO_URL = `${EMAIL_ASSETS}/header.png`;
 
+// Social links come from Admin > Settings (admin_settings keys social_*), never from code.
+// wrapEmail leaves SOCIAL_SLOT in the footer and templates use FACEBOOK_URL_TOKEN inside
+// FB_BOX_START/FB_BOX_END; withSocialLinks() fills them in just before an email is sent.
+export const SOCIAL_SLOT = "<!--jobs-al-social-->";
+export const FACEBOOK_URL_TOKEN = "__JOBSAL_FACEBOOK_URL__";
+export const FB_BOX_START = "<!--jobs-al-fb-box-->";
+export const FB_BOX_END = "<!--/jobs-al-fb-box-->";
+const SOCIAL_ORDER: [string, string, string][] = [
+  ["social_facebook", "facebook", "Facebook"],
+  ["social_instagram", "instagram", "Instagram"],
+  ["social_linkedin", "linkedin", "LinkedIn"],
+  ["social_twitter", "x", "X"],
+  ["social_youtube", "youtube", "YouTube"],
+  ["social_tiktok", "tiktok", "TikTok"],
+];
+let socialCache: { at: number; links: Record<string, string> } | null = null;
+
+function safeUrl(v: unknown): string {
+  const s = typeof v === "string" ? v.trim() : "";
+  return /^https:\/\/[^\s"'<>]+$/i.test(s) ? s : "";
+}
+
+/** Reads the saved social links (cached for 5 minutes per function instance). */
+export async function loadSocialLinks(): Promise<Record<string, string>> {
+  if (socialCache && Date.now() - socialCache.at < 5 * 60_000) return socialCache.links;
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const links: Record<string, string> = {};
+  if (url && key) {
+    try {
+      const r = await fetch(`${url}/rest/v1/admin_settings?select=key,value&key=like.social_*`, {
+        headers: { apikey: key, Authorization: `Bearer ${key}` },
+      });
+      if (r.ok) {
+        for (const row of await r.json() as { key: string; value: unknown }[]) {
+          const v = safeUrl(row.value);
+          if (v) links[row.key] = v;
+        }
+      }
+    } catch (e) {
+      console.error("Could not load social links", e);
+    }
+  }
+  socialCache = { at: Date.now(), links };
+  return links;
+}
+
+/** Fills the footer icons and the Facebook box from the saved social links. Unset links are left out. */
+export async function withSocialLinks(html: string): Promise<string> {
+  const links = await loadSocialLinks();
+  const icons = SOCIAL_ORDER.filter(([k]) => links[k]).map(([k, img, label]) =>
+    `<td style="padding:0 5px;"><a href="${attr(links[k])}" style="text-decoration:none;"><img src="${EMAIL_ASSETS}/${img}.png" width="32" height="32" alt="${label}" style="display:block;width:32px;height:32px;border:0;border-radius:16px;background:#FFFFFF;"></a></td>`
+  ).join("");
+  let out = html.split(SOCIAL_SLOT).join(icons
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 18px;"><tr>${icons}</tr></table>`
+    : "");
+  const fb = links.social_facebook;
+  if (fb) {
+    out = out.split(FACEBOOK_URL_TOKEN).join(attr(fb)).split(FB_BOX_START).join("").split(FB_BOX_END).join("");
+  } else {
+    out = out.replace(new RegExp(`${FB_BOX_START}[\\s\\S]*?${FB_BOX_END}`, "g"), "");
+  }
+  return out;
+}
+
 const RED = "#CF1F2A";
 const RED_TINT = "#FCEDEE";
 const INK = "#16181D";
@@ -56,8 +121,6 @@ export function wrapEmail(content: string, opts: WrapOptions = {}): string {
   const { preheader = "", unsubscribeUrl = "https://jobs.al/settings", banner, signOff = true, lang = "sq", eyebrow } = opts;
   const en = lang === "en";
   const year = new Date().getFullYear();
-  const social = (name: string, href: string) =>
-    `<td style="padding:0 5px;"><a href="${href}" style="text-decoration:none;"><img src="${EMAIL_ASSETS}/${name}.png" width="32" height="32" alt="${name[0].toUpperCase() + name.slice(1)}" style="display:block;width:32px;height:32px;border:0;border-radius:16px;background:#FFFFFF;"></a></td>`;
   return `<!doctype html><html lang="${en ? "en" : "sq"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light"><title>Jobs.al</title>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700..800&amp;family=Instrument+Sans:wght@400;600;700&amp;display=swap" rel="stylesheet">
 <style>
@@ -82,7 +145,7 @@ ${signOff ? `<table role="presentation" width="100%" cellpadding="0" cellspacing
 <tr><td class="jx-pad" align="center" style="background:${INK};padding:30px 40px 32px;font-family:${FONT};">
 <div style="font-family:${DISPLAY};font-size:22px;font-weight:800;letter-spacing:-0.5px;color:#FFFFFF;">jobs<span style="color:#FF4B55;">.al</span></div>
 <div style="margin:6px 0 18px;font-size:13px;color:#A9ADB5;">${en ? "Jobs in Albania, for people who live here and people who want to." : "Punë në Shqipëri, për ata që jetojnë këtu dhe ata që duan të vijnë."}</div>
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 18px;"><tr>${social("facebook", "https://www.facebook.com/jobs.al")}${social("instagram", "https://instagram.com/jobs.al")}${social("linkedin", "https://linkedin.com/company/jobs-al")}</tr></table>
+${SOCIAL_SLOT}
 <div style="font-size:13px;line-height:1.9;color:#A9ADB5;"><a href="https://jobs.al${en ? "/en" : ""}/jobs" style="color:#FFFFFF;text-decoration:none;">${en ? "Jobs" : "Punë"}</a> &nbsp;·&nbsp; <a href="https://jobs.al${en ? "/en" : ""}/companies" style="color:#FFFFFF;text-decoration:none;">${en ? "Companies" : "Kompani"}</a> &nbsp;·&nbsp; <a href="https://jobs.al${en ? "/en" : ""}/ai-resume-builder" style="color:#FFFFFF;text-decoration:none;">${en ? "CV builder" : "Krijo CV"}</a> &nbsp;·&nbsp; <a href="mailto:info@jobs.al" style="color:#FFFFFF;text-decoration:none;">info@jobs.al</a></div>
 <div style="margin-top:14px;padding-top:14px;border-top:1px solid #2A2D34;font-size:12px;line-height:1.7;color:#7D828C;">© ${year} Jobs.al · <a href="${attr(unsubscribeUrl)}" style="color:#A9ADB5;">${en ? "Unsubscribe" : "Çregjistrohu nga emailet"}</a></div>
 </td></tr>
