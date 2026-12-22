@@ -124,7 +124,7 @@ export function eyebrowRow(label: string, lang: "sq" | "en" = "sq"): string {
 }
 
 export function wrapEmail(content: string, opts: WrapOptions = {}): string {
-  const { preheader = "", unsubscribeUrl = "https://jobs.al/settings", banner, signOff = true, lang = "sq", eyebrow } = opts;
+  const { preheader = "", unsubscribeUrl = "mailto:info@jobs.al?subject=Unsubscribe", banner, signOff = true, lang = "sq", eyebrow } = opts;
   const en = lang === "en";
   const year = new Date().getFullYear();
   return `<!doctype html><html lang="${en ? "en" : "sq"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light"><title>Jobs.al</title>

@@ -112,7 +112,7 @@ export function adminEnglishTemplates(d: D): Record<string, T> {
           ["Applied on", d.appliedDate || fmtDate(new Date())],
           ["Applicants for this job", d.totalApplications],
         ])
-        + button("View the CV and application", d.jobId ? `https://jobs.al/ats/jobs/${d.jobId}` : "https://jobs.al/employer-dashboard")
+        + button("View the CV and application", d.jobId ? `https://jobs.al/ats/jobs/${d.jobId}` : "https://jobs.al/dashboard")
         + (d.applicantEmail ? p("Reply to this email to contact the candidate directly.", true) : ""),
         { preheader: `${d.applicantName && d.applicantName !== "Kandidat" ? d.applicantName : "A candidate"} applied for ${d.jobTitle || "your job"}${d.companyName ? ` at ${d.companyName}` : ""}.`, lang: "en" },
       ),

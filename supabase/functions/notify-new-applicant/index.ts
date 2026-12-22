@@ -7,7 +7,8 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
   headers: { ...corsHeaders, "Content-Type": "application/json" },
 });
 
-const Body = z.object({ applicationId: z.string().uuid() });
+// language: the site language the candidate applied in, used for their confirmation email.
+const Body = z.object({ applicationId: z.string().uuid(), language: z.enum(["sq", "en"]).optional() });
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -67,6 +68,7 @@ Deno.serve(async (req) => {
         jobTitle,
         company: companyName,
         location: application.jobs?.location || "",
+        language: parsed.data.language || "sq",
       });
       if (!confirm.ok) console.error("Candidate confirmation could not be sent", await confirm.text());
     }

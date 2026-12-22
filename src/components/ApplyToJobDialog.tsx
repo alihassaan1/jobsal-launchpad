@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,6 +26,7 @@ interface ApplyToJobDialogProps {
 
 const ApplyToJobDialog = ({ job, isOpen, onClose }: ApplyToJobDialogProps) => {
   const { user } = useAuth();
+  const { language } = useLanguage();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [coverLetter, setCoverLetter] = useState("");
@@ -33,7 +35,7 @@ const ApplyToJobDialog = ({ job, isOpen, onClose }: ApplyToJobDialogProps) => {
   const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>([]);
 
   const sendNewApplicantNotification = async (applicationId: string) => {
-    const { error } = await supabase.functions.invoke("notify-new-applicant", { body: { applicationId } });
+    const { error } = await supabase.functions.invoke("notify-new-applicant", { body: { applicationId, language: language === "en" ? "en" : "sq" } });
     if (error) console.error("Failed to send new-applicant notification:", error);
   };
 

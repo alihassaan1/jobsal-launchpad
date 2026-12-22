@@ -43,7 +43,7 @@ export function packageTemplates(d: D, wrap: Wrap): Record<string, { subject: st
         sq: `Pagesa juaj u procesua me sukses dhe paketa <strong>${pkg}</strong> është aktive. Tani mund të publikoni postimet tuaja të punës.`,
         en: `Your payment was successful and the ${pkg} package is now active. You can start publishing your job posts.`,
         details: rows([["Paketa / Package", d.packageName], ["Shuma / Amount", d.amount], ["Postime pune / Job posts", d.credits], ["Vlen deri / Valid until", d.expiryDate], ["Nr. porosisë / Order ID", d.orderId], ["Data / Date", d.paymentDate]]),
-        cta: "Posto një punë / Post a job", ctaUrl: "https://jobs.al/employer-dashboard",
+        cta: "Posto një punë / Post a job", ctaUrl: "https://jobs.al/dashboard",
         note: "Ky email shërben si konfirmim pagese. / This email serves as your payment confirmation.",
       })),
     },
@@ -54,7 +54,7 @@ export function packageTemplates(d: D, wrap: Wrap): Record<string, { subject: st
         sq: `Pagesa u konfirmua dhe njoftimi <strong>${esc(d.jobTitle, "i punës")}</strong> është tani live në Jobs.al.`,
         en: `Payment confirmed: your job post ${esc(d.jobTitle, "")} is now live on Jobs.al.`,
         details: rows([["Opsioni / Option", d.packageName], ["Shuma / Amount", d.amount], ["Nr. porosisë / Order ID", d.orderId], ["Data / Date", d.paymentDate]]),
-        cta: "Shiko punën / View job", ctaUrl: d.jobUrl?.startsWith("https://jobs.al/") ? d.jobUrl : "https://jobs.al/employer-dashboard",
+        cta: "Shiko punën / View job", ctaUrl: d.jobUrl?.startsWith("https://jobs.al/") ? d.jobUrl : "https://jobs.al/dashboard",
       })),
     },
     "package-subscribed": {

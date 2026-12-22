@@ -98,8 +98,25 @@ export function lifecycleTemplates(d: D): Record<string, T> {
       ),
     },
 
-    "application-confirmation": {
-      subject: `Aplikimi juaj për "${d.jobTitle || "pozicionin"}" u dërgua`,
+    "application-confirmation": d.language === "en"
+      ? {
+        subject: `Your application for "${d.jobTitle || "the job"}"${d.company ? ` at ${d.company}` : ""} was sent`,
+        html: wrapEmail(
+          h1("Application sent", d.jobTitle && d.company ? `${d.jobTitle} · ${d.company}` : undefined)
+          + p(`Well done${d.name ? `, ${d.name}` : ""}! Your application for <b>${d.jobTitle || "the job"}</b>${d.company ? ` at <b>${d.company}</b>` : ""} was sent.`)
+          + jobCard({ title: d.jobTitle || "The job", company: d.company, meta: d.location })
+          + p("<b>What happens next?</b>")
+          + steps([
+            ["The employer reviews your application", "We'll let you know when its status changes."],
+            ["Interview", "If you're shortlisted, the employer will contact you."],
+            ["Keep applying", "The more you apply, the more chances you have."],
+          ])
+          + button("See my applications", "https://jobs.al/en/my-applications"),
+          { preheader: `Your application for ${d.jobTitle || "the job"} was sent.`, lang: "en" },
+        ),
+      }
+      : {
+      subject: `Aplikimi juaj për "${d.jobTitle || "pozicionin"}"${d.company ? ` te ${d.company}` : ""} u dërgua`,
       html: wrapEmail(
         h1("Aplikimi u dërgua", d.jobTitle && d.company ? `${d.jobTitle} · ${d.company}` : undefined)
         + p(`Urime${d.name ? `, ${d.name}` : ""}! Aplikimi juaj për pozicionin <b>${d.jobTitle || "e punës"}</b>${d.company ? ` te <b>${d.company}</b>` : ""} u dërgua me sukses.`)
@@ -110,7 +127,7 @@ export function lifecycleTemplates(d: D): Record<string, T> {
           ["Kontakti për intervistë", "Nëse përzgjidheni, punëdhënësi do t'ju kontaktojë."],
           ["Vazhdoni të aplikoni", "Sa më shumë aplikime, aq më shumë mundësi."],
         ])
-        + button("Shiko aplikimet e mia", "https://jobs.al/candidate-dashboard"),
+        + button("Shiko aplikimet e mia", "https://jobs.al/my-applications"),
         { preheader: `Aplikimi juaj për ${d.jobTitle || "punën"} u dërgua me sukses.` },
       ),
     },
@@ -146,7 +163,7 @@ export function lifecycleTemplates(d: D): Record<string, T> {
           + jobCard({ title: d.jobTitle || "Pozicioni", company: d.company, meta: d.location, extra: badge(s.label, s.bg, s.color) })
           + p(s.msg)
           + (d.notes ? note(`<b>Shënim nga punëdhënësi:</b> ${d.notes}`) : "")
-          + (rejected ? button("Zbulo punë të reja", "https://jobs.al/jobs") : button("Shiko aplikimet e mia", "https://jobs.al/candidate-dashboard")),
+          + (rejected ? button("Zbulo punë të reja", "https://jobs.al/jobs") : button("Shiko aplikimet e mia", "https://jobs.al/my-applications")),
           { preheader: `Statusi i aplikimit: ${s.label}.` },
         ),
       };
@@ -165,7 +182,7 @@ export function lifecycleTemplates(d: D): Record<string, T> {
           ["Më shumë besueshmëri", "Punëdhënësit shohin një profil të plotë kur shqyrtojnë aplikimin tuaj."],
           ["Rekomandime më të sakta", "Me më shumë informacion ju sugjerojmë punë më të përshtatshme."],
         ])
-        + button("Plotëso profilin", "https://jobs.al/candidate-dashboard")
+        + button("Plotëso profilin", "https://jobs.al/my-applications")
         + p("Zgjat vetëm 2 minuta.", true),
         { preheader: "Plotësoni profilin për rekomandime më të mira." },
       ),
@@ -238,7 +255,7 @@ export function lifecycleTemplates(d: D): Record<string, T> {
           ["Data e aplikimit", d.appliedDate || fmtDate(new Date())],
           ["Aplikantë për këtë punë", d.totalApplications],
         ])
-        + button("Shiko CV-në dhe aplikimin", d.jobId ? `https://jobs.al/ats/jobs/${d.jobId}` : "https://jobs.al/employer-dashboard")
+        + button("Shiko CV-në dhe aplikimin", d.jobId ? `https://jobs.al/ats/jobs/${d.jobId}` : "https://jobs.al/dashboard")
         + (d.applicantEmail ? p("Mund t'i përgjigjeni këtij emaili për të kontaktuar drejtpërdrejt kandidatin.", true) : ""),
         { preheader: `${d.applicantName || "Një kandidat"} aplikoi për ${d.jobTitle || "pozicionin tuaj"}${d.companyName ? ` te ${d.companyName}` : ""}.` },
       ),
@@ -261,7 +278,7 @@ export function lifecycleTemplates(d: D): Record<string, T> {
         + (d.interviewNotes ? note(`<b>Shënime nga punëdhënësi:</b> ${d.interviewNotes}`) : "")
         + p("<b>Këshilla për përgatitje:</b>")
         + bullets([`Lexoni për kompaninë${d.company ? ` ${d.company}` : ""} para intervistës`, "Rishikoni CV-në dhe përvojën tuaj", "Vishuni në mënyrë profesionale", "Mbërrini 10 minuta para orarit"])
-        + button2("Shiko aplikimet e mia", "https://jobs.al/candidate-dashboard")
+        + button2("Shiko aplikimet e mia", "https://jobs.al/my-applications")
         + p("Suksese me intervistën!"),
         { preheader: `Intervista me ${d.company || "punëdhënësin"} u konfirmua.` },
       ),
@@ -279,7 +296,7 @@ export function lifecycleTemplates(d: D): Record<string, T> {
           ["Ndiqni rezultatet", "Shikoni shikimet dhe aplikimet për çdo njoftim."],
         ])
         + button("Konfiguro kompaninë", "https://jobs.al/setup-company")
-        + button2("Hyr në panelin e punëdhënësit", "https://jobs.al/employer-dashboard")
+        + button2("Hyr në panelin e punëdhënësit", "https://jobs.al/dashboard")
         + support(),
         { preheader: "Konfiguroni kompaninë dhe publikoni punën e parë." },
       ),
@@ -316,7 +333,7 @@ export function lifecycleTemplates(d: D): Record<string, T> {
           ["Metoda e pagesës", d.paymentMethod],
         ])
         + p("Nëse dëshironi të ndryshoni ose anuloni abonimin, mund ta bëni para datës së rinovimit.")
-        + button("Menaxho abonimin", "https://jobs.al/employer-subscription")
+        + button("Menaxho abonimin", "https://jobs.al/employer/subscription")
         + billingHelp(),
         { preheader: `Abonimi rinovohet më ${d.renewalDate || "së shpejti"}.` },
       ),
@@ -330,7 +347,7 @@ export function lifecycleTemplates(d: D): Record<string, T> {
         + p(`Plani juaj <b>"${d.planName || "Pro"}"</b> skadoi më <b>${d.expiredDate || "ditën e fundit"}</b>. Pa abonim aktiv nuk keni akses në:`)
         + bullets(["Publikimin e njoftimeve të reja", "Sistemin e ndjekjes së aplikimeve (ATS)", "Shikimin e CV-ve të kandidatëve", "Analitikën e avancuar"])
         + (d.activeJobsCount ? note(`<b>${d.activeJobsCount}</b> njoftime aktive do të çaktivizohen.`, "alert") : "")
-        + button("Rinovo abonimin", "https://jobs.al/employer-subscription")
+        + button("Rinovo abonimin", "https://jobs.al/employer/subscription")
         + button2("Shiko planet", "https://jobs.al/pricing"),
         { preheader: "Rinovoni abonimin për të vazhduar publikimin e punëve." },
       ),
@@ -349,7 +366,7 @@ export function lifecycleTemplates(d: D): Record<string, T> {
           ["Totali", d.amount || "€0"],
         ])
         + (d.pdfUrl ? button("Shkarko faturën PDF", d.pdfUrl) : "")
-        + button2("Historia e pagesave", "https://jobs.al/employer-billing")
+        + button2("Historia e pagesave", "https://jobs.al/employer/billing")
         + billingHelp("Kjo faturë u gjenerua automatikisht. "),
         { preheader: `Pagesa prej ${d.amount || ""} u konfirmua.` },
       ),
@@ -363,7 +380,7 @@ export function lifecycleTemplates(d: D): Record<string, T> {
         + p(`Provuam të procesojmë pagesën për <b>"${d.planName || "abonimin tuaj"}"</b>, por transaksioni nuk u pranua.`)
         + details([["Shuma", d.amount || "€0"], ["Arsyeja", d.failureReason || "Karta u refuzua"], ["Provat", `${d.attemptCount || "1"} / 3`]])
         + note(`Do ta provojmë pagesën automatikisht edhe <b>${d.retriesLeft || "2"} herë</b>. Për të shmangur ndërprerjen e shërbimit, përditësoni metodën e pagesës.`, "warn")
-        + button("Përditëso metodën e pagesës", "https://jobs.al/employer-billing")
+        + button("Përditëso metodën e pagesës", "https://jobs.al/employer/billing")
         + billingHelp(),
         { preheader: "Përditësoni metodën e pagesës për të shmangur ndërprerjen." },
       ),
@@ -383,8 +400,8 @@ export function lifecycleTemplates(d: D): Record<string, T> {
           ["Buxheti i shpenzuar", `${d.budgetSpent || "€0"} / ${d.budgetTotal || "€0"}`],
         ])
         + (d.recommendation ? note(`<b>Rekomandim:</b> ${d.recommendation}`, "warn") : "")
-        + button("Shiko analitikën", "https://jobs.al/employer-analytics")
-        + button2("Menaxho reklamat", "https://jobs.al/employer-ads"),
+        + button("Shiko analitikën", "https://jobs.al/employer/analytics")
+        + button2("Menaxho reklamat", "https://jobs.al/employer/ads"),
         { preheader: `${d.impressions || "0"} shfaqje dhe ${d.clicks || "0"} klikime këtë javë.` },
       ),
     },
@@ -402,7 +419,7 @@ export function lifecycleTemplates(d: D): Record<string, T> {
           ["Shuma e papaguar", d.amount || "€0"],
         ])
         + note(`Nëse pagesa nuk kryhet brenda <b>${d.gracePeriodDays || "7"} ditëve</b>, njoftimet aktive dhe aksesi në panel do të pezullohen.`, "alert")
-        + button("Paguaj faturën", "https://jobs.al/employer-billing")
+        + button("Paguaj faturën", "https://jobs.al/employer/billing")
         + (d.pdfUrl ? button2("Shkarko faturën PDF", d.pdfUrl) : "")
         + billingHelp("Nëse e keni kryer pagesën, injorojeni këtë email. "),
         { preheader: `Fatura #${d.invoiceNumber || ""} është e papaguar.` },
