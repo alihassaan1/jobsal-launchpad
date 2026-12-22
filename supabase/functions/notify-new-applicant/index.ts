@@ -38,12 +38,17 @@ Deno.serve(async (req) => {
     if (!application) return json({ error: "Application not found" }, 404);
 
     const deliveryKey = `application:${application.id}`;
-    const { data: duplicate } = await admin.from("email_logs")
-      .select("id")
-      .eq("template_slug", "new-applicant")
-      .eq("metadata->>delivery_key", deliveryKey)
-      .limit(1);
-    if (duplicate?.length) return json({ success: true, notified: false });
+    const alreadySent = async (slug: string) => {
+      const { data } = await admin.from("email_logs").select("id")
+        .eq("template_slug", slug).eq("metadata->>delivery_key", deliveryKey).limit(1);
+      return !!data?.length;
+    };
+    const sendEmail = (to: string, templateSlug: string, userId: string | null, data: Record<string, string>) =>
+      fetch(`${url}/functions/v1/send-email`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${serviceRoleKey}` },
+        body: JSON.stringify({ to, templateSlug, userId, data: { delivery_key: deliveryKey, ...data } }),
+      });
 
     const [{ data: contact, error: contactError }, { data: applicant }, { count: totalApplications }] = await Promise.all([
       admin.rpc("get_job_employer_contact", { _job_id: application.job_id }),
@@ -52,27 +57,33 @@ Deno.serve(async (req) => {
     ]);
     if (contactError) throw contactError;
     const employer = Array.isArray(contact) ? contact[0] : contact;
-    if (!employer?.employer_email) return json({ success: true, notified: false });
+    const jobTitle = employer?.job_title || application.jobs?.title || "";
+    const companyName = employer?.company_name || "";
 
-    const response = await fetch(`${url}/functions/v1/send-email`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${serviceRoleKey}` },
-      body: JSON.stringify({
-        to: employer.employer_email,
-        templateSlug: "new-applicant",
-        userId: employer.owner_id,
-        data: {
-          delivery_key: deliveryKey,
+    // The candidate gets a confirmation naming the job and company they applied to.
+    if (applicant?.email && !(await alreadySent("application-confirmation"))) {
+      const confirm = await sendEmail(applicant.email, "application-confirmation", user.id, {
+        name: applicant.full_name || "",
+        jobTitle,
+        company: companyName,
+        location: application.jobs?.location || "",
+      });
+      if (!confirm.ok) console.error("Candidate confirmation could not be sent", await confirm.text());
+    }
+
+    if (!employer?.employer_email || await alreadySent("new-applicant")) return json({ success: true, notified: false });
+
+    const response = await sendEmail(employer.employer_email, "new-applicant", employer.owner_id, {
           employerName: employer.employer_name || "",
-          jobTitle: employer.job_title || application.jobs?.title || "",
+          jobTitle,
+          companyName,
           location: application.jobs?.location || "",
           applicantName: applicant?.full_name || "Kandidat",
           applicantEmail: applicant?.email || "",
           jobId: application.job_id,
           appliedDate: (() => { const d = new Date(application.created_at); return `${String(d.getUTCDate()).padStart(2, "0")}.${String(d.getUTCMonth() + 1).padStart(2, "0")}.${d.getUTCFullYear()}`; })(),
+          // Everyone who has applied to this job so far, this applicant included (one application per person).
           totalApplications: String(totalApplications || 1),
-        },
-      }),
     });
     if (!response.ok) return json({ error: "Notification could not be sent" }, 502);
     return json({ success: true, notified: true });

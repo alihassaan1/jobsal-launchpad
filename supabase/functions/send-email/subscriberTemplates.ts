@@ -98,21 +98,23 @@ export function subscriberTemplates(d: D): Record<string, T> {
 export function adminEnglishTemplates(d: D): Record<string, T> {
   return {
     "new-applicant": {
-      subject: `New applicant for "${d.jobTitle || "your job"}"`,
+      subject: `New applicant: ${d.jobTitle || "your job"}${d.companyName ? ` at ${d.companyName}` : ""}`,
       html: wrapEmail(
-        h1("You have a new applicant", d.jobTitle || undefined)
+        h1("You have a new applicant", [d.jobTitle, d.companyName].filter(Boolean).join(" · ") || undefined)
         + p(`Hello${d.employerName ? ` ${d.employerName}` : ""},`)
-        + p("A candidate just applied for your job on Jobs.al. Their CV is attached to the application.")
+        + p(`A candidate just applied for <b>${d.jobTitle || "your job"}</b>${d.companyName ? ` at <b>${d.companyName}</b>` : ""} on Jobs.al. Their CV is attached to the application.`)
         + details([
+          ["Job", d.jobTitle],
+          ["Company", d.companyName],
           ["Applicant", d.applicantName && d.applicantName !== "Kandidat" ? d.applicantName : "Candidate"],
           ["Email", d.applicantEmail],
           ["AI match", d.matchScore ? `${d.matchScore}%` : ""],
           ["Applied on", d.appliedDate || fmtDate(new Date())],
-          ["Total applications", d.totalApplications],
+          ["Applicants for this job", d.totalApplications],
         ])
         + button("View the CV and application", d.jobId ? `https://jobs.al/ats/jobs/${d.jobId}` : "https://jobs.al/employer-dashboard")
         + (d.applicantEmail ? p("Reply to this email to contact the candidate directly.", true) : ""),
-        { preheader: `${d.applicantName && d.applicantName !== "Kandidat" ? d.applicantName : "A candidate"} applied for ${d.jobTitle || "your job"}.`, lang: "en" },
+        { preheader: `${d.applicantName && d.applicantName !== "Kandidat" ? d.applicantName : "A candidate"} applied for ${d.jobTitle || "your job"}${d.companyName ? ` at ${d.companyName}` : ""}.`, lang: "en" },
       ),
     },
   };

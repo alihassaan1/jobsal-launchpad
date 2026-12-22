@@ -224,21 +224,23 @@ export function lifecycleTemplates(d: D): Record<string, T> {
     },
 
     "new-applicant": {
-      subject: `Aplikant i ri për "${d.jobTitle || "pozicionin tuaj"}"`,
+      subject: `Aplikant i ri: ${d.jobTitle || "pozicioni juaj"}${d.companyName ? ` te ${d.companyName}` : ""}`,
       html: wrapEmail(
-        h1("Keni një aplikant të ri", d.jobTitle || undefined)
+        h1("Keni një aplikant të ri", [d.jobTitle, d.companyName].filter(Boolean).join(" · ") || undefined)
         + p(`Përshëndetje${d.employerName ? ` ${d.employerName}` : ""},`)
-        + p("Një kandidat sapo aplikoi për pozicionin tuaj në Jobs.al. CV-ja është bashkëngjitur në aplikim.")
+        + p(`Një kandidat sapo aplikoi për pozicionin <b>${d.jobTitle || "tuaj"}</b>${d.companyName ? ` te <b>${d.companyName}</b>` : ""} në Jobs.al. CV-ja është bashkëngjitur në aplikim.`)
         + details([
+          ["Pozicioni", d.jobTitle],
+          ["Kompania", d.companyName],
           ["Emri i aplikantit", d.applicantName || "Kandidati"],
           ["Email", d.applicantEmail],
           ["Përputhje AI", d.matchScore ? `${d.matchScore}%` : ""],
           ["Data e aplikimit", d.appliedDate || fmtDate(new Date())],
-          ["Aplikime gjithsej", d.totalApplications],
+          ["Aplikantë për këtë punë", d.totalApplications],
         ])
         + button("Shiko CV-në dhe aplikimin", d.jobId ? `https://jobs.al/ats/jobs/${d.jobId}` : "https://jobs.al/employer-dashboard")
         + (d.applicantEmail ? p("Mund t'i përgjigjeni këtij emaili për të kontaktuar drejtpërdrejt kandidatin.", true) : ""),
-        { preheader: `${d.applicantName || "Një kandidat"} aplikoi për ${d.jobTitle || "pozicionin tuaj"}.` },
+        { preheader: `${d.applicantName || "Një kandidat"} aplikoi për ${d.jobTitle || "pozicionin tuaj"}${d.companyName ? ` te ${d.companyName}` : ""}.` },
       ),
     },
 
