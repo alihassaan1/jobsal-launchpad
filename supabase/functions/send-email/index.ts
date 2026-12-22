@@ -42,6 +42,7 @@ const EYEBROWS: Record<string, [string, string]> = {
   "job-match": ["Punë për ju", "Jobs for you"],
   "application-confirmation": ["Aplikimi u dërgua", "Application sent"],
   "application-status": ["Aplikimi juaj", "Your application"],
+  "application-viewed": ["Aplikimi u pa", "Application viewed"],
   "interview-scheduled": ["Intervistë", "Interview"],
   "new-applicant": ["Aplikant i ri", "New applicant"],
   "job-expiring": ["Njoftimi juaj", "Your listing"],

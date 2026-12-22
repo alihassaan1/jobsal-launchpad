@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -133,6 +133,19 @@ const ATSJobApplications = () => {
       });
     },
   });
+
+  // The first time the employer opens an application, mark it viewed and let the candidate know.
+  const notifiedViews = useRef(new Set<string>());
+  useEffect(() => {
+    const app = selectedApplication as any;
+    if (!app?.id || app.viewed_at || notifiedViews.current.has(app.id)) return;
+    notifiedViews.current.add(app.id);
+    supabase.functions.invoke("notify-application-viewed", { body: { applicationId: app.id } })
+      .then(({ error }) => {
+        if (error) console.error("Could not mark application as viewed", error);
+        else queryClient.invalidateQueries({ queryKey: ["jobApplications"] });
+      });
+  }, [selectedApplication, queryClient]);
 
   // Update application status
   const updateStatusMutation = useMutation({

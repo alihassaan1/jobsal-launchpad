@@ -132,6 +132,40 @@ export function lifecycleTemplates(d: D): Record<string, T> {
       ),
     },
 
+    "application-viewed": d.language === "en"
+      ? {
+        subject: `${d.company || "The employer"} viewed your application for "${d.jobTitle || "the job"}"`,
+        html: wrapEmail(
+          h1("Your application was viewed", d.jobTitle && d.company ? `${d.jobTitle} · ${d.company}` : undefined)
+          + p(`Good news${d.name ? `, ${d.name}` : ""}! <b>${d.company || "The employer"}</b> has opened your application for <b>${d.jobTitle || "the job"}</b>.`)
+          + jobCard({ title: d.jobTitle || "The job", company: d.company, meta: d.location, extra: badge("Viewed", "#E9F6EE", "#1F6B3E") })
+          + p("<b>What happens next?</b>")
+          + steps([
+            ["The employer decides", "If your profile fits, they will contact you by email or phone."],
+            ["Keep your phone close", "Employers often call within a few days. Answer unknown numbers."],
+            ["Keep applying", "Don't wait for one reply. Apply to other jobs that suit you."],
+          ])
+          + button("See my applications", "https://jobs.al/en/my-applications"),
+          { preheader: `${d.company || "The employer"} opened your application for ${d.jobTitle || "the job"}.`, lang: "en" },
+        ),
+      }
+      : {
+        subject: `${d.company || "Punëdhënësi"} e pa aplikimin tuaj për "${d.jobTitle || "pozicionin"}"`,
+        html: wrapEmail(
+          h1("Aplikimi juaj u pa", d.jobTitle && d.company ? `${d.jobTitle} · ${d.company}` : undefined)
+          + p(`Lajm i mirë${d.name ? `, ${d.name}` : ""}! <b>${d.company || "Punëdhënësi"}</b> e hapi aplikimin tuaj për pozicionin <b>${d.jobTitle || "e punës"}</b>.`)
+          + jobCard({ title: d.jobTitle || "Pozicioni", company: d.company, meta: d.location, extra: badge("U pa", "#E9F6EE", "#1F6B3E") })
+          + p("<b>Çfarë ndodh tani?</b>")
+          + steps([
+            ["Punëdhënësi vendos", "Nëse profili juaj përshtatet, do t'ju kontaktojë me email ose telefon."],
+            ["Mbani telefonin pranë", "Punëdhënësit shpesh telefonojnë brenda pak ditësh. Përgjigjuni numrave të panjohur."],
+            ["Vazhdoni të aplikoni", "Mos prisni vetëm një përgjigje. Aplikoni edhe për punë të tjera që ju përshtaten."],
+          ])
+          + button("Shiko aplikimet e mia", "https://jobs.al/my-applications"),
+          { preheader: `${d.company || "Punëdhënësi"} e hapi aplikimin tuaj për ${d.jobTitle || "pozicionin"}.` },
+        ),
+      },
+
     "job-match": {
       subject: `${d.matchCount || "Disa"} punë të reja përputhen me CV-në tuaj`,
       html: wrapEmail(

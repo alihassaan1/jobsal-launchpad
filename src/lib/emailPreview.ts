@@ -22,6 +22,7 @@ const PKG = { name: "Arta", companyName: "Finmark Advisory", packageName: "Corpo
 const LIST: EmailDef[] = [
   { slug: "welcome", name: "Welcome", to: "Job seekers", when: "Right after sign-up", langs: ["SQ"], eyebrow: ["Mirë se vini", "Welcome"], sample: { name: "Arta" }, group: "Job seekers" },
   { slug: "application-confirmation", name: "Application sent", to: "Job seekers", when: "Right after they apply for a job", langs: ["SQ", "EN"], eyebrow: ["Aplikimi u dërgua", "Application sent"], sample: { name: "Arta", jobTitle: "Junior Accountant", company: "Finmark Advisory", location: "Tirana" }, group: "Job seekers" },
+  { slug: "application-viewed", name: "Application viewed", to: "Job seekers", when: "The first time an employer opens their application", langs: ["SQ", "EN"], eyebrow: ["Aplikimi u pa", "Application viewed"], sample: { name: "Arta", jobTitle: "Junior Accountant", company: "Finmark Advisory", location: "Tirana" }, group: "Job seekers" },
   { slug: "job-match", name: "Jobs that match your CV", to: "Job seekers", when: "Daily, when new jobs match their CV", langs: ["SQ"], eyebrow: ["Punë për ju", "Jobs for you"], sample: { name: "Arta", jobs: JOBS, matchCount: "3" }, group: "Job seekers" },
   { slug: "job-expiring", name: "Saved job ending soon", to: "Job seekers", when: "Before a job they saved closes", langs: ["SQ"], eyebrow: ["Njoftimi juaj", "Your listing"], sample: { name: "Arta", jobTitle: "Front Office Agent", company: "Seaview Hotels", location: "Durrës", daysLeft: "3", jobSlug: "front-office-agent" }, group: "Job seekers" },
   { slug: "resume-reminder-1", name: "CV reminder (day 3)", to: "Job seekers", when: "Scheduled reminder, 3 days without a CV", langs: ["SQ"], eyebrow: ["CV-ja juaj", "Your CV"], sample: { name: "Arta" }, group: "Job seekers" },
@@ -49,7 +50,7 @@ const LIST: EmailDef[] = [
 export const EMAILS: (EmailDef & { bilingual: boolean; switchable: boolean })[] = LIST.map((e) => ({
   ...e,
   bilingual: e.group === "Payments",
-  switchable: e.group === "Job alerts" || e.slug === "application-confirmation",
+  switchable: e.group === "Job alerts" || e.slug === "application-confirmation" || e.slug === "application-viewed",
 }));
 
 /** Builds the email exactly as send-email would, with sample data and the saved social links. */
