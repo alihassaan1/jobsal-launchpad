@@ -114,22 +114,21 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
+  // Account emails go through our own sender (Resend) via the auth-email function.
+  const sendAuthEmail = async (action: "confirm" | "reset", email: string) => {
+    const { data, error } = await supabase.functions.invoke("auth-email", { body: { action, email: email.trim() } });
+    const message = (data as any)?.error || (error ? "Please try again in a minute." : null);
+    return message ? new Error(message) : null;
+  };
+
   const resendConfirmation = async (email: string) => {
-    try {
-      const { error } = await supabase.auth.resend({
-        type: 'signup',
-        email,
-        options: { emailRedirectTo: `${window.location.origin}/` },
-      });
-      if (error) {
-        toast({ title: "Couldn't resend email", description: error.message, variant: "destructive" });
-      } else {
-        toast({ title: "Confirmation email resent", description: "Check your inbox (and spam folder)." });
-      }
-      return { error };
-    } catch (error: any) {
-      return { error };
+    const error = await sendAuthEmail("confirm", email);
+    if (error) {
+      toast({ title: "Couldn't send the link", description: error.message, variant: "destructive" });
+    } else {
+      toast({ title: "New confirmation link sent", description: "If an unconfirmed account uses this email, the link is on its way. Check your inbox and spam folder." });
     }
+    return { error };
   };
 
   const signIn = async (email: string, password: string) => {
@@ -219,29 +218,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const resetPassword = async (email: string) => {
-    try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/reset-password`,
-      });
-
-      if (error) {
-        toast({
-          title: "Password reset failed",
-          description: error.message,
-          variant: "destructive",
-        });
-      } else {
-        toast({
-          title: "Password reset email sent",
-          description: "Check your email for the reset link.",
-        });
-      }
-
-      return { error };
-    } catch (error: any) {
-      return { error };
+    const error = await sendAuthEmail("reset", email);
+    if (error) {
+      toast({ title: "Password reset failed", description: error.message, variant: "destructive" });
+    } else {
+      toast({ title: "Password reset email sent", description: "If an account uses this email, the reset link is on its way. Check your inbox and spam folder." });
     }
+    return { error };
   };
+
 
   const value = {
     user,

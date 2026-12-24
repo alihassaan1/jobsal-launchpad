@@ -16,15 +16,29 @@ export default function ResetPassword() {
   const [confirm, setConfirm] = useState("");
   const [loading, setLoading] = useState(false);
   const [ready, setReady] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
 
   useEffect(() => {
     // Supabase fires PASSWORD_RECOVERY when the user arrives from the reset link
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") setReady(true);
     });
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) setReady(true);
-    });
+    // Links from our own reset email carry a token_hash that we verify here.
+    const params = new URLSearchParams(window.location.search);
+    const tokenHash = params.get("token_hash");
+    if (tokenHash) {
+      supabase.auth.verifyOtp({ type: "recovery", token_hash: tokenHash }).then(({ error }) => {
+        if (error) setLinkError("This reset link is invalid or has expired. Go back to sign in and request a new one.");
+        else {
+          setReady(true);
+          window.history.replaceState(null, "", window.location.pathname);
+        }
+      });
+    } else {
+      supabase.auth.getSession().then(({ data }) => {
+        if (data.session) setReady(true);
+      });
+    }
     return () => subscription.unsubscribe();
   }, []);
 
@@ -60,7 +74,7 @@ export default function ResetPassword() {
             </div>
             <CardTitle>Set a new password</CardTitle>
             <CardDescription>
-              {ready ? "Enter a new password for your account." : "Verifying your reset link…"}
+              {linkError ?? (ready ? "Enter a new password for your account." : "Verifying your reset link…")}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -73,6 +87,9 @@ export default function ResetPassword() {
                 <Label htmlFor="confirm-password">Confirm password</Label>
                 <Input id="confirm-password" type="password" minLength={6} required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
               </div>
+              {linkError && (
+                <Button type="button" variant="outline" className="w-full" onClick={() => navigate("/auth")}>Back to sign in</Button>
+              )}
               <Button type="submit" className="w-full" disabled={loading || !ready}>
                 {loading ? "Updating…" : "Update password"}
               </Button>

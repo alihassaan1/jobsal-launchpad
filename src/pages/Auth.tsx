@@ -17,7 +17,7 @@ const Auth = () => {
   // Only internal paths, so a crafted link can't send people to another site after login
   const rawRedirect = searchParams.get('redirect') || '';
   const redirect = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : null;
-  const { signUp, signIn, resetPassword, user, userRole, loading: authLoading } = useAuth();
+  const { signUp, signIn, resetPassword, user, userRole, loading: authLoading, resendConfirmation } = useAuth();
 
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
@@ -29,6 +29,8 @@ const Auth = () => {
   const [loading, setLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [resettingPw, setResettingPw] = useState(false);
+  const [sendingConfirm, setSendingConfirm] = useState(false);
+  const [justRegistered, setJustRegistered] = useState<string | null>(null);
 
   // Redirect if already logged in (after role resolves)
   if (user && !authLoading && userRole) {
@@ -58,12 +60,27 @@ const Auth = () => {
         navigate(accountType === 'employer' ? '/dashboard' : redirect || '/');
         return;
       }
+      setJustRegistered(registerEmail);
+      setLoginEmail(registerEmail);
       setRegisterEmail('');
       setRegisterPassword('');
       setRegisterName('');
       setAuthTab('login');
     }
   };
+
+  const handleResendConfirmation = async () => {
+    const email = loginEmail || justRegistered;
+    if (!email) {
+      setLoginError('Enter your email above first.');
+      return;
+    }
+    setSendingConfirm(true);
+    await resendConfirmation(email);
+    setSendingConfirm(false);
+  };
+
+  const notConfirmed = !!loginError && /confirm/i.test(loginError);
 
   const handleResetPassword = async () => {
     if (!loginEmail) {
@@ -142,13 +159,29 @@ const Auth = () => {
                     {resettingPw ? 'Sending reset link…' : 'Forgot password?'}
                   </button>
                 </div>
+                {justRegistered && !loginError && (
+                  <div className="rounded-md border border-border bg-muted/40 p-3 text-sm space-y-2">
+                    <p className="font-medium">Confirm your email to sign in</p>
+                    <p className="text-muted-foreground text-xs">We sent a confirmation link to {justRegistered}. Didn't get it, or did the link expire?</p>
+                    <Button type="button" size="sm" variant="outline" onClick={handleResendConfirmation} disabled={sendingConfirm}>
+                      {sendingConfirm ? 'Sending…' : 'Send a new confirmation link'}
+                    </Button>
+                  </div>
+                )}
                 {loginError && (
                   <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm space-y-2">
-                    <p className="font-medium text-destructive">{loginError}</p>
+                    <p className="font-medium text-destructive">{notConfirmed ? 'Your email is not confirmed yet.' : loginError}</p>
                     <p className="text-muted-foreground text-xs">
-                      Double-check your email and password, or use "Forgot password" to reset it.
+                      {notConfirmed
+                        ? 'Open the confirmation link we emailed you. If it expired or never arrived, send a new one.'
+                        : 'Double-check your email and password, or use "Forgot password" to reset it.'}
                     </p>
                     <div className="flex flex-wrap gap-2">
+                      {notConfirmed && (
+                        <Button type="button" size="sm" onClick={handleResendConfirmation} disabled={sendingConfirm || !loginEmail}>
+                          {sendingConfirm ? 'Sending…' : 'Send a new confirmation link'}
+                        </Button>
+                      )}
                       <Button type="button" size="sm" variant="outline" onClick={handleResetPassword} disabled={resettingPw || !loginEmail}>
                         {resettingPw ? 'Sending…' : 'Reset password'}
                       </Button>

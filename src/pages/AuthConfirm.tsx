@@ -19,10 +19,13 @@ export default function AuthConfirm() {
       return;
     }
 
-    supabase.auth.verifyOtp({ type: "signup", token_hash: tokenHash }).then(({ data, error }) => {
+    // Sign-up emails use type=signup; new links sent from the sign-in page use type=magiclink.
+    const linkType = searchParams.get("type");
+    const type = linkType === "magiclink" || linkType === "email" ? "magiclink" : "signup";
+    supabase.auth.verifyOtp({ type, token_hash: tokenHash }).then(({ data, error }) => {
       if (error) {
         setState("error");
-        setMessage("This confirmation link is invalid or has expired. Please register again or sign in.");
+        setMessage("This confirmation link is invalid or has expired. Go back to sign in and use \"Send a new confirmation link\".");
         return;
       }
       setState("success");
