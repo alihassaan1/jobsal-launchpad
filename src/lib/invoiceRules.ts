@@ -1,4 +1,4 @@
-// Shared invoice rules. Mirrored in supabase/functions/generate-invoice-pdf/index.ts.
+// Shared invoice rules. Mirrored in supabase/functions/generate-invoice-pdf/invoicePdf.ts (the branded PDF).
 export const INVOICE_SELLER = {
   name: "iMake LLC",
   tagline: "Operator of Jobs.al",
