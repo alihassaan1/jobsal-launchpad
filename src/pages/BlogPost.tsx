@@ -296,7 +296,7 @@ const BlogPost = () => {
               [&_figure_img]:w-full [&_figure_img]:h-auto
               [&_figcaption]:bg-paper [&_figcaption]:px-4 [&_figcaption]:py-3 [&_figcaption]:text-center [&_figcaption]:text-sm [&_figcaption]:text-muted-foreground
               [&_.blog-cta]:my-10 [&_.blog-cta]:rounded-2xl [&_.blog-cta]:bg-brand-tint [&_.blog-cta]:p-6 [&_.blog-cta]:text-center
-              [&_.blog-cta_h2]:mt-0 [&_.blog-cta_a]:inline-flex [&_.blog-cta_a]:items-center [&_.blog-cta_a]:justify-center [&_.blog-cta_a]:rounded-xl [&_.blog-cta_a]:bg-brand-red [&_.blog-cta_a]:px-6 [&_.blog-cta_a]:py-3 [&_.blog-cta_a]:font-semibold [&_.blog-cta_a]:text-white [&_.blog-cta_a]:no-underline [&_.blog-cta_a]:hover:bg-brand-dark">
+              [&_.blog-cta_h2]:mt-0 [&_.blog-cta_a]:inline-flex [&_.blog-cta_a]:items-center [&_.blog-cta_a]:justify-center [&_.blog-cta_a]:rounded-xl [&_.blog-cta_a]:bg-brand-red [&_.blog-cta_a]:px-6 [&_.blog-cta_a]:py-3 [&_.blog-cta_a]:font-semibold [&_.blog-cta_a]:!text-white [&_.blog-cta_a]:!no-underline [&_.blog-cta_a]:hover:bg-brand-dark">
               {(() => {
                 // Banner after the 2nd paragraph; a jobs prompt after the 6th, when the article is that long.
                 const html = sanitizeRichHtml(post.content);
@@ -315,7 +315,7 @@ const BlogPost = () => {
                 const jobsCta = (
                   <div className="not-prose my-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-paper p-6">
                     <span className="max-w-[440px] text-[17px] font-semibold text-ink">{L("Po kërkoni punë? Shikoni kush po punëson tani në Shqipëri.", "Looking for work? See who is hiring in Albania right now.")}</span>
-                    <Link to="/jobs" className="flex h-12 items-center rounded-xl bg-ink px-5 font-semibold text-white">{L("Shfleto punët", "Browse jobs")}</Link>
+                    <Link to="/jobs" className="flex h-12 items-center rounded-xl bg-brand-red px-5 font-semibold !text-white !no-underline transition-colors hover:bg-brand-dark">{L("Shfleto punët", "Browse jobs")}</Link>
                   </div>
                 );
                 if (bannerCut < 0) {
@@ -345,7 +345,7 @@ const BlogPost = () => {
             )}
           </div>
 
-          <aside className="flex max-w-[340px] flex-1 basis-[280px] flex-col gap-4 lg:sticky lg:top-6">
+          <aside className="flex max-w-[340px] flex-1 basis-[280px] flex-col gap-4 lg:sticky lg:top-24">
             {fbUrl && (
             <div className="relative flex flex-col gap-3.5 overflow-hidden rounded-[20px] border border-border bg-white p-[22px]">
               <span aria-hidden="true" className="absolute -bottom-16 -right-11 h-[130px] w-[130px] rounded-full bg-[#EAF2FE]" />

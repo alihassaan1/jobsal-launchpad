@@ -83,7 +83,7 @@ export default function DashboardShell({
     <div className="flex min-h-screen w-full bg-background">
       {/* Desktop sidebar */}
       <aside className="hidden w-[260px] shrink-0 flex-col gap-1 border-r border-border bg-white p-3.5 min-[769px]:flex">
-        <Link to="/" className="mb-2 flex h-12 items-center px-2 font-display text-2xl font-bold text-ink">
+        <Link to="/" translate="no" className="notranslate mb-2 flex h-12 items-center px-2 font-display text-2xl font-bold text-ink">
           jobs<span className="text-brand-red">.al</span>
         </Link>
         {brandCard && <div className="mb-3">{brandCard}</div>}
@@ -98,7 +98,7 @@ export default function DashboardShell({
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile top bar */}
         <header className="flex h-14 items-center justify-between border-b border-border bg-white px-4 min-[769px]:hidden">
-          <Link to="/" className="font-display text-xl font-bold text-ink">
+          <Link to="/" translate="no" className="notranslate font-display text-xl font-bold text-ink">
             jobs<span className="text-brand-red">.al</span>
           </Link>
           <Sheet>

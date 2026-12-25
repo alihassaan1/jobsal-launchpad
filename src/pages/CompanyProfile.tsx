@@ -301,11 +301,11 @@ const CompanyProfile = () => {
           </div>
 
           {/* Identity row */}
-          <div className="relative -mt-10 flex flex-wrap items-end gap-5 px-2 sm:px-6">
-            <span aria-hidden="true" className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-3xl border-4 border-white text-3xl font-bold shadow-[0_10px_30px_rgba(22,24,29,.12)]" style={{ background: c.bg, color: c.fg }}>
+          <div className="relative flex flex-wrap items-start gap-x-5 gap-y-3 px-2 sm:px-6">
+            <span aria-hidden="true" className="-mt-12 flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-3xl border-4 border-white text-3xl font-bold shadow-[0_10px_30px_rgba(22,24,29,.12)]" style={{ background: c.bg, color: c.fg }}>
               {company.logo_url ? <img src={company.logo_url} alt="" className="h-full w-full object-cover" /> : initials(company.name)}
             </span>
-            <div className="flex min-w-0 flex-1 basis-[300px] flex-col gap-1 pb-1">
+            <div className="flex min-w-0 flex-1 basis-[300px] flex-col gap-1 sm:pt-3">
               <h1 className="m-0 flex flex-wrap items-center gap-2.5 font-display text-3xl tracking-[-1px] sm:text-4xl">
                 {company.name}
                 {company.is_verified && (
@@ -321,7 +321,7 @@ const CompanyProfile = () => {
               </h1>
               {meta && <span className="text-[15px] text-ink-soft">{meta}</span>}
             </div>
-            <div className="flex flex-wrap gap-2 pb-1">
+            <div className="flex flex-wrap gap-2 sm:pt-3">
               <button
                 type="button"
                 onClick={() => followMutation.mutate()}
@@ -466,7 +466,7 @@ const CompanyProfile = () => {
             </section>
           </main>
 
-          <aside className="flex max-w-[360px] flex-1 basis-[300px] flex-col gap-4 lg:sticky lg:top-6">
+          <aside className="flex max-w-[360px] flex-1 basis-[300px] flex-col gap-4 lg:sticky lg:top-24">
             <div className="flex flex-col rounded-[20px] border border-border bg-white p-6">
               <strong className="mb-2 text-lg">{L("Të dhëna për kompaninë", "Company facts")}</strong>
               {[

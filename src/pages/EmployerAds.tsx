@@ -386,7 +386,7 @@ export default function EmployerAds() {
 
           {/* Cart Sidebar */}
           <div>
-            <Card className="sticky top-4">
+            <Card className="sticky top-24">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <ShoppingCart className="h-5 w-5" />

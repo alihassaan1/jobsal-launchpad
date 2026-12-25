@@ -41,7 +41,7 @@ export default function Navigation() {
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-white">
       <div className="mx-auto flex h-[72px] max-w-[1240px] items-center gap-4 px-4 min-[640px]:px-6 lg:gap-8 lg:px-8">
-        <Link to="/" className="shrink-0 font-display text-2xl font-bold text-ink">
+        <Link to="/" translate="no" className="notranslate shrink-0 font-display text-2xl font-bold text-ink">
           jobs<span className="text-brand-red">.al</span>
         </Link>
         <nav className="hidden items-center gap-6 xl:flex" aria-label="Primary navigation">
@@ -156,7 +156,7 @@ export default function Navigation() {
             </SheetTrigger>
             <SheetContent side="right" className="flex w-[min(88vw,22rem)] flex-col overflow-y-auto p-5 pt-6">
               <SheetHeader className="border-b pb-4 text-left">
-                <SheetTitle className="font-display text-xl text-brand-red">jobs.al</SheetTitle>
+                <SheetTitle translate="no" className="notranslate font-display text-xl text-ink">jobs<span className="text-brand-red">.al</span></SheetTitle>
               </SheetHeader>
 
               <nav className="flex flex-col py-3" aria-label="Mobile navigation">

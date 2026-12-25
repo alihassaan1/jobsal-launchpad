@@ -387,7 +387,7 @@ const JobDetail = () => {
             </div>
           </article>
 
-          <aside className="sticky top-6 flex max-w-[380px] flex-1 basis-[320px] flex-col gap-4">
+          <aside className="flex lg:sticky lg:top-24 lg:self-start max-w-[380px] flex-1 basis-[320px] flex-col gap-4">
             <div className="flex flex-col gap-4 rounded-[20px] border border-border bg-white p-7 shadow-[0_16px_40px_rgba(22,24,29,.06)]">
               {salaryLabel && (
                 <div className="flex flex-col gap-0.5">

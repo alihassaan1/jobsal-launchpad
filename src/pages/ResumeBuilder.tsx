@@ -779,7 +779,7 @@ export default function ResumeBuilder() {
             </div>
 
             <div>
-              <Card className="sticky top-4">
+              <Card className="sticky top-24">
                 <CardHeader className="space-y-3">
                   <div className="flex flex-row items-center justify-between gap-2">
                     <CardTitle className="text-base sm:text-lg">{T("Preview", "Pamja")}: {currentTemplate.label}</CardTitle>

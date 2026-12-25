@@ -32,7 +32,7 @@ export default function Footer() {
       <div className="mx-auto max-w-[1240px] px-4 pb-10 min-[640px]:px-6 lg:px-8">
         <div className="grid gap-10 border-t border-border pt-10 md:grid-cols-4">
           <div>
-            <Link to="/" className="mb-3 block font-display text-2xl font-bold text-ink">
+            <Link to="/" translate="no" className="notranslate mb-3 block font-display text-2xl font-bold text-ink">
               jobs<span className="text-brand-red">.al</span>
             </Link>
             <p className="mb-4 max-w-[300px] text-sm leading-relaxed text-ink-soft">
