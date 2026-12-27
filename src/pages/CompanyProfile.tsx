@@ -1,3 +1,4 @@
+import { companySeo } from "@/lib/companySeo";
 import { hasCompanyContent } from "@/lib/seoSlugs";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
@@ -51,7 +52,7 @@ const CompanyProfile = () => {
   const { slug } = useParams();
   const { user } = useAuth();
   const { toast } = useToast();
-  const { L } = useLanguage();
+  const { L, language } = useLanguage();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [isFollowing, setIsFollowing] = useState(false);
@@ -251,24 +252,36 @@ const CompanyProfile = () => {
       : []),
   ];
 
+  const seo = companySeo(company, (companyJobs || []).map((j: any) => j.title), language);
+  const pageUrl = `https://jobs.al${language === "en" ? "/en" : ""}/companies/${company.slug}`;
+  const logo = company.logo_url ? new URL(company.logo_url, "https://jobs.al").href : undefined;
+
   return (
     <>
       <Helmet>
-        <title>{company.name} - Company Profile | Jobs.al</title>
+        <title>{seo.title}</title>
         {companyJobs && !hasCompanyContent(company.description, companyJobs.length) && <meta name="robots" content="noindex, follow" />}
-        <meta name="description" content={company.description || `Explore ${company.name}'s profile, open positions, and company culture on Jobs.al`} />
-        <meta property="og:title" content={`${company.name} | Jobs.al`} />
-        <meta property="og:description" content={company.description || `Join ${company.name} - View open positions`} />
-        {company.logo_url && <meta property="og:image" content={company.logo_url} />}
+        <meta name="description" content={seo.description} />
+        <meta name="keywords" content={seo.keywords} />
+        <meta property="og:title" content={seo.title} />
+        <meta property="og:description" content={seo.description} />
+        <meta property="og:url" content={pageUrl} />
+        <meta property="og:locale" content={language === "sq" ? "sq_AL" : "en_US"} />
+        {logo && <meta property="og:image" content={logo} />}
+        <meta name="twitter:title" content={seo.title} />
+        <meta name="twitter:description" content={seo.description} />
+        {logo && <meta name="twitter:image" content={logo} />}
         <script type="application/ld+json">
           {JSON.stringify({
             "@context": "https://schema.org",
             "@type": "Organization",
-            name: company.name,
-            description: company.description,
-            logo: company.logo_url,
-            url: company.website,
-            address: company.location,
+            name: company.name.trim(),
+            description: company.description || seo.description,
+            logo,
+            url: company.website || pageUrl,
+            mainEntityOfPage: pageUrl,
+            address: company.location ? { "@type": "PostalAddress", addressLocality: seo.city || company.location } : undefined,
+            foundingDate: company.founded_year ? String(company.founded_year) : undefined,
             sameAs: Object.values(socialLinks).filter(Boolean),
           })}
         </script>
