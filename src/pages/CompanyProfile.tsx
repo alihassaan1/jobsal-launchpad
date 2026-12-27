@@ -1,4 +1,4 @@
-import { companySeo } from "@/lib/companySeo";
+import { companySeo, defaultCompanyDescription } from "@/lib/companySeo";
 import { hasCompanyContent } from "@/lib/seoSlugs";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
@@ -57,7 +57,7 @@ const CompanyProfile = () => {
   const navigate = useNavigate();
   const [isFollowing, setIsFollowing] = useState(false);
 
-  const { data: company, isLoading } = useQuery({
+  const { data: storedCompany, isLoading } = useQuery({
     queryKey: ["company", slug],
     queryFn: async () => {
       const { data, error } = await supabase.from("companies_public").select("*").eq("slug", slug).maybeSingle();
@@ -72,6 +72,11 @@ const CompanyProfile = () => {
     },
     enabled: !!slug,
   });
+
+  // The untouched starter text is stored in Albanian; show it in the reader's language.
+  const company = storedCompany && storedCompany.description === defaultCompanyDescription(storedCompany.name, "sq")
+    ? { ...storedCompany, description: defaultCompanyDescription(storedCompany.name, language) }
+    : storedCompany;
 
   useEffect(() => {
     if (company?.id) void trackPageView("company", company.id);

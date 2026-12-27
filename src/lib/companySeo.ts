@@ -38,3 +38,11 @@ export function companySeo(company: Company, jobTitles: string[], lang: "sq" | "
 
   return { title, description, keywords, city };
 }
+
+/** Starter text for a new company. The database stores the Albanian one (see the set_company_default_description trigger). */
+export function defaultCompanyDescription(name: string, lang: "sq" | "en") {
+  const n = name.trim();
+  return lang === "sq"
+    ? `${n} publikon vende pune dhe mundësi karriere në Jobs.al. Shikoni punët te ${n}, njihuni me kompaninë dhe aplikoni online.`
+    : `${n} shares job openings and career opportunities on Jobs.al. Explore ${n} jobs, get to know the company and apply online.`;
+}
