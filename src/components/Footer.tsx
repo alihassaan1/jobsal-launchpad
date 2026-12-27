@@ -1,3 +1,4 @@
+import { cityName, categoryName } from "@/lib/seoSlugs";
 import { Link } from "@/lib/router";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useSocialLinks } from "@/hooks/useSocialLinks";
@@ -79,6 +80,21 @@ export default function Footer() {
             </ul>
           </div>
         </div>
+
+        <nav aria-label={L("Punë sipas qytetit dhe fushës", "Jobs by city and field")} className="mt-8 flex flex-col gap-3 border-t border-border pt-8 text-sm text-ink-soft">
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            <strong className="text-ink">{L("Punë sipas qytetit", "Jobs by city")}</strong>
+            {["tirana", "durres", "shkoder", "vlore", "berat", "elbasan", "fier", "sarande", "korce", "remote"].map((c) => (
+              <Link key={c} to={`/jobs/location/${c}`} className="transition-colors hover:text-brand-red">{cityName(c)}</Link>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            <strong className="text-ink">{L("Punë sipas fushës", "Jobs by field")}</strong>
+            {["technology", "sales", "engineering", "marketing", "finance", "hospitality", "healthcare", "construction", "customer-service", "manufacturing", "logistics", "education"].map((c) => (
+              <Link key={c} to={`/jobs/category/${c}`} className="transition-colors hover:text-brand-red">{categoryName(c)}</Link>
+            ))}
+          </div>
+        </nav>
 
         <div className="mt-8 border-t border-border pt-8">
           <div className="flex flex-col items-center justify-between gap-4 md:flex-row">

@@ -35,7 +35,6 @@ export default function ResumeTemplates() {
       <Helmet>
         <title>{T("Free CV Templates | Professional Resume Designs | Jobs.al", "Modele CV falas | Dizajne profesionale | Jobs.al")}</title>
         <meta name="description" content="Free, professional CV templates with an AI writing assistant. ATS-friendly and photo layouts, in Albanian or English, downloadable as PDF." />
-        <link rel="canonical" href="https://jobs.al/resume-templates" />
         <meta property="og:title" content="Free Professional CV Templates | Jobs.al" />
         <meta property="og:description" content="Build a professional CV in minutes with AI help, then download it as a PDF." />
       </Helmet>

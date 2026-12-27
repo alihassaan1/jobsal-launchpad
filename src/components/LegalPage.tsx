@@ -26,7 +26,6 @@ export default function LegalPage({ path, title, seoTitle, description, updated,
       <Helmet>
         <title>{seoTitle[lang]}</title>
         <meta name="description" content={description[lang]} />
-        <link rel="canonical" href={url} />
         <meta property="og:title" content={seoTitle[lang]} />
         <meta property="og:description" content={description[lang]} />
         <meta property="og:type" content="website" />

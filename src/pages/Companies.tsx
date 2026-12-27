@@ -109,7 +109,6 @@ const Companies = () => {
         <meta property="og:description" content="Discover top employers and companies hiring in Albania. Browse profiles and open positions." />
         <meta property="og:url" content="https://jobs.al/companies" />
         <meta property="og:image" content="https://jobs.al/og-image.jpg" />
-        <link rel="canonical" href="https://jobs.al/companies" />
       </Helmet>
 
       <div className="flex min-h-screen flex-col bg-background">
@@ -179,11 +178,11 @@ const Companies = () => {
           ) : filteredCompanies.length > 0 ? (
             <>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {filteredCompanies.slice(0, visible).map((company: any) => {
+                {filteredCompanies.map((company: any, index: number) => {
                   const c = colorFor(company.name);
                   const n = openCount(company);
                   return (
-                    <Link key={company.id} to={`/companies/${company.slug}`} className="reveal jx-lift flex flex-col gap-4 rounded-[20px] border border-border bg-white p-6 text-ink">
+                    <Link key={company.id} to={`/companies/${company.slug}`} className={`reveal jx-lift flex-col gap-4 rounded-[20px] border border-border bg-white p-6 text-ink ${index < visible ? "flex" : "hidden"}`}>
                       <div className="flex items-center gap-3.5">
                         <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-lg font-bold" style={{ background: c.bg, color: c.fg }}>
                           {company.logo_url ? <img src={company.logo_url} alt="" className="h-full w-full object-cover" /> : initials(company.name)}

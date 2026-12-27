@@ -81,7 +81,6 @@ export default function Pricing() {
         <meta name="description" content={sq
           ? "Publiko pune në Jobs.al: njoftimi i parë falas çdo muaj, opsione të veçuara dhe paketa mujore për rekrutim në Shqipëri."
           : "Post jobs on Jobs.al: first listing free each month, featured options and monthly recruitment packages in Albania."} />
-        <link rel="canonical" href="https://jobs.al/pricing" />
         <meta property="og:title" content={sq ? "Çmimet për punëdhënës | Jobs.al" : "Employer Pricing | Jobs.al"} />
         <meta property="og:description" content={sq ? "Zgjidh planin e duhur për rekrutimin tënd." : "Affordable recruitment solutions for businesses of all sizes."} />
       </Helmet>

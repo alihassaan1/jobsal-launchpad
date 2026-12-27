@@ -19,6 +19,7 @@ const BlogPost = () => {
   const { language, L } = useLanguage();
   const { social_facebook: fbUrl } = useSocialLinks();
   const [post, setPost] = useState<any>(null);
+  const [canonicalSlug, setCanonicalSlug] = useState<string | null>(null);
   const [author, setAuthor] = useState<any>(null);
   const [relatedPosts, setRelatedPosts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,6 +53,14 @@ const BlogPost = () => {
         .replace(/```\s*/gi, '');
       
       setPost({ ...data, content: cleanedContent });
+      const { data: first } = await supabase
+        .from('posts_public')
+        .select('slug')
+        .eq('title', data.title)
+        .eq('is_published', true)
+        .order('published_at', { ascending: true })
+        .limit(1);
+      setCanonicalSlug(first?.[0]?.slug || data.slug);
       
       // Use blog_author if present, otherwise fall back to profile or default
       if (data.blog_authors) {
@@ -191,7 +200,7 @@ const BlogPost = () => {
         <meta name="twitter:title" content={post.meta_title || post.title} />
         <meta name="twitter:description" content={post.meta_description || post.excerpt} />
         <meta name="twitter:image" content={post.featured_image && post.featured_image.startsWith('http') ? post.featured_image : `${siteOrigin}/og-image.jpg`} />
-        <link rel="canonical" href={shareUrl} />
+        <link rel="canonical" href={`https://jobs.al/blog/${canonicalSlug || slug}`} />
         
         <script type="application/ld+json">
           {JSON.stringify({

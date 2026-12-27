@@ -98,7 +98,6 @@ const Auth = () => {
         <title>Sign In or Register | Jobs.al - Albania Job Portal</title>
         <meta name="description" content="Create your free Jobs.al account or sign in to access Albania's top job opportunities. Connect with employers, build your resume, and track your applications." />
         <meta name="keywords" content="jobs albania login, register job seeker, employer sign in, albania job portal account" />
-        <link rel="canonical" href="https://jobs.al/auth" />
         <meta property="og:title" content="Sign In or Create Account | Jobs.al" />
         <meta property="og:description" content="Join Albania's premier job portal. Access thousands of job opportunities and connect with top employers." />
       </Helmet>

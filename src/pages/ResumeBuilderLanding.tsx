@@ -104,9 +104,6 @@ export default function ResumeBuilderLanding() {
         <meta property="og:type" content="website" />
         <meta property="og:url" content={pageUrl} />
         <meta property="og:image" content="https://jobs.al/og-image.jpg" />
-        <link rel="canonical" href={pageUrl} />
-        <link rel="alternate" hrefLang="sq" href="https://jobs.al/ai-resume-builder" />
-        <link rel="alternate" hrefLang="en" href="https://jobs.al/en/ai-resume-builder" />
         <script type="application/ld+json">
           {JSON.stringify({
             "@context": "https://schema.org",

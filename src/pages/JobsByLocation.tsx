@@ -1,6 +1,7 @@
+import { citySlug, cityName, categorySlug } from "@/lib/seoSlugs";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
-import { Link, useNavigate } from "@/lib/router";
+import { Link, Navigate } from "@/lib/router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Helmet } from "react-helmet";
@@ -216,12 +217,13 @@ const CITY_DATA: Record<string, {
 };
 
 export default function JobsByLocation() {
-  const { city } = useParams<{ city: string }>();
-  const navigate = useNavigate();
+  const { city: param } = useParams<{ city: string }>();
+  const slug = citySlug(param);
+  const city = slug ? cityName(slug) : "";
   const { language } = useLanguage();
   const [searchTerm, setSearchTerm] = useState("");
 
-  const cityKey = city?.toLowerCase() || "";
+  const cityKey = slug || "";
   const cityInfo = CITY_DATA[cityKey] || {
     title: { sq: `Punë në ${city}`, en: `Jobs in ${city}` },
     description: { sq: `Gjej mundësi punësimi në ${city}, Shqipëri.`, en: `Find job opportunities in ${city}, Albania.` },
@@ -239,14 +241,12 @@ export default function JobsByLocation() {
         .from("jobs_public")
         .select(`*, companies:companies_public(name, logo_url, location)`)
         .eq("is_active", true)
-        .ilike("location", `%${city}%`)
-        .order("created_at", { ascending: false })
-        .limit(20);
+        .order("created_at", { ascending: false });
       
       if (error) throw error;
-      return data;
+      return (data || []).filter((j: any) => citySlug(j.location) === slug);
     },
-    enabled: !!city
+    enabled: !!slug
   });
 
   const { data: topCompanies } = useQuery({
@@ -254,10 +254,9 @@ export default function JobsByLocation() {
     queryFn: async () => {
       const { data } = await supabase
         .from("companies_public")
-        .select("id, name, slug, logo_url, industry")
-        .ilike("location", `%${city}%`)
-        .limit(5);
-      return data || [];
+        .select("id, name, slug, logo_url, industry, location")
+        .not("location", "is", null);
+      return (data || []).filter((c: any) => citySlug(c.location) === slug).slice(0, 5);
     },
     enabled: !!city
   });
@@ -274,18 +273,21 @@ export default function JobsByLocation() {
     return `Up to ${currency}${max?.toLocaleString()}`;
   };
 
-  const capitalizedCity = city ? city.charAt(0).toUpperCase() + city.slice(1) : "";
+  const capitalizedCity = city;
+
+  if (!slug) return <Navigate to="/jobs" replace />;
+  if (param !== slug) return <Navigate to={`/jobs/location/${slug}`} replace />;
 
   return (
     <>
       <Helmet>
+        {!isLoading && !jobs?.length && <meta name="robots" content="noindex, follow" />}
         <title>{`${cityInfo.title[language]}: ${language === 'sq' ? 'Vende Pune' : 'Job Openings & Vacancies'} | Jobs.al`}</title>
         <meta name="description" content={`${cityInfo.description[language]} ${language === 'sq' ? 'Shfleto' : 'Browse'} ${jobs?.length || 0}+ ${language === 'sq' ? 'pozicione aktive. Apliko online tani' : 'active job openings. Apply online today'}.`} />
         <meta name="keywords" content={`jobs in ${city}, ${city} jobs albania, job vacancies ${city}, pune ne ${city}, work in ${city}, job openings ${city}, hiring in ${city} albania, ${city} albania jobs for foreigners`} />
         <meta property="og:title" content={`${cityInfo.title[language]} | Jobs.al`} />
         <meta property="og:description" content={`Find job openings & vacancies in ${city}, Albania. Browse open positions and apply online.`} />
-        <meta property="og:url" content={`https://jobs.al/jobs/location/${city?.toLowerCase()}`} />
-        <link rel="canonical" href={`https://jobs.al/jobs/location/${city?.toLowerCase()}`} />
+        <meta property="og:url" content={`https://jobs.al/jobs/location/${slug}`} />
       </Helmet>
 
       <Navigation />
@@ -387,11 +389,8 @@ export default function JobsByLocation() {
               ) : filteredJobs && filteredJobs.length > 0 ? (
                 <div className="space-y-4">
                   {filteredJobs.map((job: any) => (
-                    <Card 
-                      key={job.id}
-                      className="hover:shadow-lg transition-shadow cursor-pointer"
-                      onClick={() => navigate(`/jobs/${job.slug}`)}
-                    >
+                    <Link key={job.id} to={`/jobs/${job.slug}`} className="block">
+                      <Card className="hover:shadow-lg transition-shadow">
                       <CardHeader>
                         <div className="flex items-start justify-between">
                           <div className="flex gap-4">
@@ -434,6 +433,7 @@ export default function JobsByLocation() {
                         </div>
                       </CardContent>
                     </Card>
+                    </Link>
                   ))}
                 </div>
               ) : (
@@ -462,7 +462,7 @@ export default function JobsByLocation() {
                 <CardContent>
                   <div className="flex flex-wrap gap-2">
                     {cityInfo.topIndustries.map(industry => (
-                      <Link key={industry} to={`/jobs/category/${industry.toLowerCase()}`}>
+                      <Link key={industry} to={`/jobs/category/${categorySlug(industry)}`}>
                         <Badge variant="secondary" className="cursor-pointer hover:bg-primary hover:text-primary-foreground">
                           {industry}
                         </Badge>

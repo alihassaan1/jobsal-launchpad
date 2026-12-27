@@ -6,6 +6,7 @@
 import { writeFileSync } from "fs";
 import { resolve } from "path";
 import { createClient } from "@supabase/supabase-js";
+import { citySlug, categorySlug, hasCompanyContent } from "../src/lib/seoSlugs";
 
 const BASE_URL = "https://jobs.al";
 const SUPABASE_URL = "https://vbnrmpudzcxjfdytlgks.supabase.co";
@@ -25,10 +26,9 @@ const staticRoutes: Entry[] = [
   { loc: "/companies", changefreq: "daily", priority: "0.9" },
   { loc: "/blog", changefreq: "daily", priority: "0.85" },
   { loc: "/ai-resume-builder", changefreq: "weekly", priority: "0.8" },
-  { loc: "/resume-builder-al", changefreq: "weekly", priority: "0.8" },
+  ...["/en", "/en/jobs", "/en/companies", "/en/blog", "/en/pricing", "/en/ai-resume-builder", "/en/resume-templates"].map((loc) => ({ loc, changefreq: "daily", priority: "0.8" })),
   { loc: "/resume-templates", changefreq: "weekly", priority: "0.75" },
   { loc: "/pricing", changefreq: "monthly", priority: "0.7" },
-  { loc: "/recommended-jobs", changefreq: "daily", priority: "0.65" },
   { loc: "/privacy", changefreq: "yearly", priority: "0.3" },
   { loc: "/terms", changefreq: "yearly", priority: "0.3" },
 ];
@@ -72,28 +72,18 @@ async function main() {
 
   try {
     const [jobs, posts, companies] = await Promise.all([
-      fetchAll("jobs_public", "slug, updated_at, category, location", { col: "is_active", val: true }),
-      fetchAll("posts_public", "slug, updated_at"),
-      fetchAll("companies_public", "slug, updated_at"),
+      fetchAll("jobs_public", "slug, updated_at, category, location, company_id", { col: "is_active", val: true }),
+      fetchAll("posts_public", "slug, updated_at, title, published_at", { col: "is_published", val: true }),
+      fetchAll("companies_public", "id, slug, updated_at, description"),
     ]);
 
-    const categories = [...new Set(jobs.map((j: any) => String(j.category || "").trim().toLowerCase()).filter(Boolean))];
-    const locations = [...new Set(jobs.map((j: any) => String(j.location || "").split(",")[0].trim().toLowerCase()).filter(Boolean))];
+    const categories = [...new Set(jobs.map((j: any) => categorySlug(j.category)).filter(Boolean))];
+    const locations = [...new Set(jobs.map((j: any) => citySlug(j.location)).filter(Boolean))];
 
-    categories.forEach((c: any) =>
-      entries.push({
-        loc: `/jobs/category/${encodeURIComponent(c)}`,
-        changefreq: "daily",
-        priority: "0.8",
-      })
-    );
-    locations.forEach((l: any) =>
-      entries.push({
-        loc: `/jobs/location/${encodeURIComponent(l)}`,
-        changefreq: "daily",
-        priority: "0.8",
-      })
-    );
+    for (const path of [...categories.map((c) => `/jobs/category/${c}`), ...locations.map((l) => `/jobs/location/${l}`)]) {
+      entries.push({ loc: path, changefreq: "daily", priority: "0.8" });
+      entries.push({ loc: `/en${path}`, changefreq: "daily", priority: "0.8" });
+    }
     jobs.forEach((j: any) =>
       entries.push({
         loc: `/jobs/${j.slug}`,
@@ -102,7 +92,11 @@ async function main() {
         priority: "0.9",
       })
     );
-    posts.forEach((p: any) =>
+    const titles = new Set<string>();
+    const originals = [...posts]
+      .sort((a: any, b: any) => String(a.published_at).localeCompare(String(b.published_at)))
+      .filter((p: any) => !titles.has(p.title) && !!titles.add(p.title));
+    originals.forEach((p: any) =>
       entries.push({
         loc: `/blog/${p.slug}`,
         lastmod: new Date(p.updated_at).toISOString(),
@@ -110,7 +104,9 @@ async function main() {
         priority: "0.65",
       })
     );
-    companies.forEach((c: any) =>
+    const openJobs = new Map<string, number>();
+    jobs.forEach((j: any) => openJobs.set(j.company_id, (openJobs.get(j.company_id) || 0) + 1));
+    companies.filter((c: any) => hasCompanyContent(c.description, openJobs.get(c.id) || 0)).forEach((c: any) =>
       entries.push({
         loc: `/companies/${c.slug}`,
         lastmod: new Date(c.updated_at).toISOString(),

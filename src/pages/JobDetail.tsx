@@ -1,3 +1,4 @@
+import { citySlug, cityName } from "@/lib/seoSlugs";
 import BannerSlot from "@/components/BannerSlot";
 import { sanitizeBasicHtml } from "@/lib/sanitizeHtml";
 import { trackPageView } from "@/lib/pageView";
@@ -207,7 +208,6 @@ const JobDetail = () => {
         <title>{job.seo_title || `${job.title} at ${job.companies?.name} | Jobs.al`}</title>
         <meta name="description" content={job.seo_description || `Apply for ${job.title} position at ${job.companies?.name} in ${job.location}. ${htmlToPlainText(job.description).substring(0, 150)}...`} />
         <meta name="keywords" content={`${job.title}, ${job.category}, ${job.location}, ${job.companies?.name}, ${job.skills?.slice(0, 5).join(", ")}`} />
-        <link rel="canonical" href={`https://jobs.al/jobs/${job.slug}`} />
         <meta property="og:title" content={`${job.title} at ${job.companies?.name}`} />
         <meta property="og:description" content={htmlToPlainText(job.description).substring(0, 200)} />
         <meta property="og:type" content="article" />
@@ -218,11 +218,15 @@ const JobDetail = () => {
             title: job.title,
             description: job.description,
             datePosted: job.created_at,
-            employmentType: job.job_type?.toUpperCase(),
+            employmentType: ({ full_time: "FULL_TIME", part_time: "PART_TIME", contract: "CONTRACTOR", freelance: "CONTRACTOR", internship: "INTERN" } as Record<string, string>)[job.job_type] || "OTHER",
+            validThrough: job.application_deadline || undefined,
+            directApply: true,
+            jobLocationType: job.is_remote ? "TELECOMMUTE" : undefined,
+            applicantLocationRequirements: job.is_remote ? { "@type": "Country", name: "Albania" } : undefined,
             hiringOrganization: { "@type": "Organization", name: job.companies?.name, logo: job.companies?.logo_url },
-            jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: job.location, addressCountry: "AL" } },
-            baseSalary: job.salary_min && job.salary_max
-              ? { "@type": "MonetaryAmount", currency: "EUR", value: { "@type": "QuantitativeValue", minValue: job.salary_min, maxValue: job.salary_max, unitText: "YEAR" } }
+            jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: citySlug(job.location) ? cityName(citySlug(job.location)!) : job.location, addressCountry: citySlug(job.location) || /albania|shqip/i.test(job.location || "") ? "AL" : undefined } },
+            baseSalary: job.is_salary_visible && job.salary_min && job.salary_max
+              ? { "@type": "MonetaryAmount", currency: "EUR", value: { "@type": "QuantitativeValue", minValue: job.salary_min, maxValue: job.salary_max, unitText: "MONTH" } }
               : undefined,
           })}
         </script>

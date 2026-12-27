@@ -39,7 +39,7 @@ const looksAbroad = () => {
 };
 
 // Bots and link previews must always see the page they asked for.
-const isBot = () => /bot|crawl|spider|slurp|facebookexternalhit|preview/i.test(navigator.userAgent || '');
+const isBot = () => /bot|crawl|spider|slurp|inspectiontool|lighthouse|facebookexternalhit|preview/i.test(navigator.userAgent || '');
 
 // The language always comes from the address: /en/... is English, everything else Albanian.
 // The visitor's choice is remembered; on a first visit from abroad we open the English page.

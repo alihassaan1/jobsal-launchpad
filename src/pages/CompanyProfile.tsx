@@ -1,3 +1,4 @@
+import { hasCompanyContent } from "@/lib/seoSlugs";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Link, useNavigate } from "@/lib/router";
@@ -246,6 +247,7 @@ const CompanyProfile = () => {
     <>
       <Helmet>
         <title>{company.name} - Company Profile | Jobs.al</title>
+        {companyJobs && !hasCompanyContent(company.description, companyJobs.length) && <meta name="robots" content="noindex, follow" />}
         <meta name="description" content={company.description || `Explore ${company.name}'s profile, open positions, and company culture on Jobs.al`} />
         <meta property="og:title" content={`${company.name} | Jobs.al`} />
         <meta property="og:description" content={company.description || `Join ${company.name} - View open positions`} />

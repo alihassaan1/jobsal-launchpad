@@ -1,6 +1,7 @@
+import { categorySlug, categoryName } from "@/lib/seoSlugs";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
-import { Link, useNavigate } from "@/lib/router";
+import { Link, Navigate } from "@/lib/router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Helmet } from "react-helmet";
@@ -298,12 +299,13 @@ const CATEGORY_DATA: Record<string, {
 };
 
 export default function JobsByCategory() {
-  const { category } = useParams<{ category: string }>();
-  const navigate = useNavigate();
+  const { category: param } = useParams<{ category: string }>();
+  const slug = categorySlug(param);
+  const category = slug ? categoryName(slug) : "";
   const { language } = useLanguage();
   const [searchTerm, setSearchTerm] = useState("");
 
-  const categoryKey = category?.toLowerCase().replace(/[^a-z]/g, '') || "";
+  const categoryKey = (slug || "").replace(/[^a-z]/g, "");
   const categoryInfo = CATEGORY_DATA[categoryKey] || {
     title: { sq: `Punë në ${category}`, en: `${category} Jobs` },
     description: { sq: `Gjej punë ${category} në Shqipëri.`, en: `Find ${category} jobs across Albania.` },
@@ -320,14 +322,12 @@ export default function JobsByCategory() {
         .from("jobs_public")
         .select(`*, companies:companies_public(name, logo_url, location)`)
         .eq("is_active", true)
-        .ilike("category", `%${category}%`)
-        .order("created_at", { ascending: false })
-        .limit(20);
+        .order("created_at", { ascending: false });
       
       if (error) throw error;
-      return data;
+      return (data || []).filter((j: any) => categorySlug(j.category) === slug);
     },
-    enabled: !!category
+    enabled: !!slug
   });
 
   const { data: relatedPosts } = useQuery({
@@ -337,7 +337,7 @@ export default function JobsByCategory() {
         .from("posts_public")
         .select("id, title, slug, excerpt")
         .eq("is_published", true)
-        .or(`category.ilike.%${category}%,tags.cs.{${category?.toLowerCase()}}`)
+        .or(`category.ilike.%${category}%,tags.cs.{${slug}}`)
         .limit(3);
       return data || [];
     },
@@ -356,16 +356,19 @@ export default function JobsByCategory() {
     return `Up to ${currency}${max?.toLocaleString()}`;
   };
 
+  if (!slug) return <Navigate to="/jobs" replace />;
+  if (param !== slug) return <Navigate to={`/jobs/category/${slug}`} replace />;
+
   return (
     <>
       <Helmet>
+        {!isLoading && !jobs?.length && <meta name="robots" content="noindex, follow" />}
         <title>{`${categoryInfo.title[language]} ${language === 'sq' ? 'në Shqipëri' : 'in Albania'}: ${language === 'sq' ? 'Vende Pune' : 'Job Vacancies'} | Jobs.al`}</title>
         <meta name="description" content={`${categoryInfo.description[language]} ${language === 'sq' ? 'Shfleto' : 'Browse'} ${jobs?.length || 0}+ ${language === 'sq' ? 'pozicione aktive. Apliko online tani' : 'active positions. Apply online today'}.`} />
         <meta name="keywords" content={`${category} jobs albania, ${category} vacancies, pune ${category}, ${category} careers albania`} />
         <meta property="og:title" content={`${categoryInfo.title[language]} | Jobs.al`} />
         <meta property="og:description" content={`Find ${category} job vacancies in Albania. Browse open positions and apply online.`} />
-        <meta property="og:url" content={`https://jobs.al/jobs/category/${category?.toLowerCase()}`} />
-        <link rel="canonical" href={`https://jobs.al/jobs/category/${category?.toLowerCase()}`} />
+        <meta property="og:url" content={`https://jobs.al/jobs/category/${slug}`} />
       </Helmet>
 
       <Navigation />
@@ -467,11 +470,8 @@ export default function JobsByCategory() {
               ) : filteredJobs && filteredJobs.length > 0 ? (
                 <div className="space-y-4">
                   {filteredJobs.map((job: any) => (
-                    <Card 
-                      key={job.id}
-                      className="hover:shadow-lg transition-shadow cursor-pointer"
-                      onClick={() => navigate(`/jobs/${job.slug}`)}
-                    >
+                    <Link key={job.id} to={`/jobs/${job.slug}`} className="block">
+                      <Card className="hover:shadow-lg transition-shadow">
                       <CardHeader>
                         <div className="flex items-start justify-between">
                           <div className="flex gap-4">
@@ -514,6 +514,7 @@ export default function JobsByCategory() {
                         </div>
                       </CardContent>
                     </Card>
+                    </Link>
                   ))}
                 </div>
               ) : (
@@ -599,8 +600,8 @@ export default function JobsByCategory() {
               </h2>
               <p className="text-muted-foreground">
                 {language === 'sq' 
-                  ? `Sektori i ${category?.toLowerCase()} në Shqipëri po përjeton rritje të konsiderueshme, duke ofruar mundësi të shkëlqyera karriere. Jobs.al ju lidh me punëdhënësit më të mirë të ${category?.toLowerCase()} në vend.`
-                  : `The ${category?.toLowerCase()} sector in Albania is experiencing significant growth, offering excellent career opportunities. Jobs.al connects you with the best ${category?.toLowerCase()} employers in the country.`
+                  ? `Sektori i ${slug} në Shqipëri po përjeton rritje të konsiderueshme, duke ofruar mundësi të shkëlqyera karriere. Jobs.al ju lidh me punëdhënësit më të mirë të ${slug} në vend.`
+                  : `The ${slug} sector in Albania is experiencing significant growth, offering excellent career opportunities. Jobs.al connects you with the best ${slug} employers in the country.`
                 }
               </p>
             </div>

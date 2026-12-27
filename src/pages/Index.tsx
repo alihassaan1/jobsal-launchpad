@@ -56,13 +56,13 @@ function avatarColor(seed: string) {
 }
 
 /** A compact job row, matching the mockup's list-card style used throughout the site. */
-function JobRow({ job, onClick, showPostedDate }: { job: any; onClick: () => void; showPostedDate?: boolean }) {
+function JobRow({ job, showPostedDate }: { job: any; showPostedDate?: boolean }) {
   const { L } = useLanguage();
   const color = avatarColor(job.companies?.name || job.title);
   const salary = salaryLabel(job);
   return (
-    <button
-      onClick={onClick}
+    <Link
+      to={`/jobs/${job.slug}`}
       className="jx-lift reveal flex w-full items-center gap-4 rounded-2xl border border-border bg-white p-4 text-left transition-colors hover:border-ink/20 sm:p-5"
     >
       <span
@@ -85,7 +85,7 @@ function JobRow({ job, onClick, showPostedDate }: { job: any; onClick: () => voi
           <span className="text-xs text-muted-foreground">{timeAgo(job.created_at, L)}</span>
         )}
       </span>
-    </button>
+    </Link>
   );
 }
 
@@ -164,10 +164,9 @@ const Index = () => {
   return (
     <>
       <Helmet>
-        <title>Jobs.al: Jobs in Albania | Job Openings & Career Portal</title>
-        <meta name="description" content="Albania's #1 job portal. Browse job openings & opportunities in Tirana, Durres & all cities. Find full-time job vacancies, apply online & build your CV. Jobs for foreigners & English speakers welcome." />
+        <title>{language === "sq" ? "Jobs in Albania | Vende Pune në Shqipëri | Jobs.al" : "Jobs in Albania | Job Vacancies & Careers | Jobs.al"}</title>
+        <meta name="description" content={language === "sq" ? "Jobs in Albania: vende pune në Tiranë, Durrës dhe qytete të tjera. Apliko online me CV falas." : "Jobs in Albania for locals and foreigners. Browse vacancies in Tirana, Durrës and other cities, apply online and build a free CV."} />
         <meta name="keywords" content="jobs in albania, jobs in tirana, albania jobs, job vacancies, pune shqiperi, pune ne tirane, albania job portal, jobs hiring near me, job search, al jobs, jobs al, work albania, where to find jobs, job in albania, job openings in albania, job opportunities in albania, albania jobs for foreigners, english speaking jobs in albania, hiring in albania, vacancies albania, job offers albania, jobs for expats albania, jobs in durres, jobs for americans in albania" />
-        <link rel="canonical" href="https://jobs.al" />
         <meta property="og:title" content="Jobs.al: Jobs in Albania | Job Openings & Career Portal" />
         <meta property="og:description" content="Albania's #1 job portal. Browse job openings & vacancies in Tirana, Durres & all Albanian cities. Jobs for foreigners welcome. Free AI resume builder included." />
         <meta property="og:type" content="website" />
@@ -275,9 +274,9 @@ const Index = () => {
                   const color = avatarColor(job.companies?.name || job.title);
                   const salary = salaryLabel(job);
                   return (
-                    <button
+                    <Link
                       key={job.id}
-                      onClick={() => navigate(`/jobs/${job.slug}`)}
+                      to={`/jobs/${job.slug}`}
                       className={cn(
                         "jx-lift flex items-center gap-3.5 rounded-2xl border border-border bg-white p-4 text-left transition-colors hover:border-ink/20",
                         i === 1 && "sm:ml-7"
@@ -293,7 +292,7 @@ const Index = () => {
                       {salary && (
                         <span className="shrink-0 whitespace-nowrap rounded-lg bg-[#E9F6EE] px-2.5 py-1 text-sm font-semibold text-[#1F6B3E]">{salary}</span>
                       )}
-                    </button>
+                    </Link>
                   );
                 })}
               </div>
@@ -322,7 +321,7 @@ const Index = () => {
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               {latestJobs.map((job) => (
-                <JobRow key={job.id} job={job} showPostedDate onClick={() => navigate(`/jobs/${job.slug}`)} />
+                <JobRow key={job.id} job={job} showPostedDate />
               ))}
             </div>
           )}
@@ -368,7 +367,7 @@ const Index = () => {
             </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {featuredJobs.map((job) => (
-                <JobRow key={job.id} job={job} onClick={() => navigate(`/jobs/${job.slug}`)} />
+                <JobRow key={job.id} job={job} />
               ))}
             </div>
           </section>

@@ -35,8 +35,7 @@ const Blog = () => {
   const [popularPosts, setPopularPosts] = useState<any[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(false);
+  const [visible, setVisible] = useState(POSTS_PER_PAGE);
   const [searchQuery, setSearchQuery] = useState(searchParams.get("search") || "");
   const [selectedCategory, setSelectedCategory] = useState(searchParams.get("category") || "all");
   // Article language: posts store "en" or "al"; "all" shows both.
@@ -49,7 +48,7 @@ const Blog = () => {
     (from: number, count: number) => {
       let query = supabase
         .from("posts_public")
-        .select("*, profiles!posts_author_id_fkey(full_name)")
+        .select("id, title, slug, excerpt, featured_image, category, language, published_at")
         .eq("is_published", true)
         .order("published_at", { ascending: false })
         .range(from, from + count - 1);
@@ -65,11 +64,11 @@ const Blog = () => {
     let cancelled = false;
     (async () => {
       setLoading(true);
-      const { data, error } = await buildQuery(0, POSTS_PER_PAGE);
+      const { data, error } = await buildQuery(0, 500);
       if (cancelled) return;
       if (error) console.error("Error fetching posts:", error);
       setPosts(data || []);
-      setHasMore((data?.length || 0) === POSTS_PER_PAGE);
+      setVisible(POSTS_PER_PAGE);
       setLoading(false);
     })();
     return () => { cancelled = true; };
@@ -85,17 +84,6 @@ const Blog = () => {
       if (cats.data) setCategories([...new Set(cats.data.map((p: any) => p.category))].filter(Boolean) as string[]);
     })();
   }, []);
-
-  const loadMore = async () => {
-    setLoadingMore(true);
-    const { data, error } = await buildQuery(posts.length, 12);
-    if (error) console.error("Error loading more posts:", error);
-    if (data) {
-      setPosts((prev) => [...prev, ...data]);
-      setHasMore(data.length === 12);
-    }
-    setLoadingMore(false);
-  };
 
   const updateParams = (params: Record<string, string>) => {
     const next = new URLSearchParams(searchParams);
@@ -119,7 +107,6 @@ const Blog = () => {
         <meta property="og:description" content="Expert career advice, resume tips & Albanian job market trends for professionals and expats." />
         <meta property="og:url" content="https://jobs.al/blog" />
         <meta property="og:image" content="https://jobs.al/og-image.jpg" />
-        <link rel="canonical" href="https://jobs.al/blog" />
       </Helmet>
 
       <div className="flex min-h-screen flex-col bg-background">
@@ -188,7 +175,7 @@ const Blog = () => {
               {rest.length > 0 && (
                 <div className="mt-10 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
                   {rest.map((post, i) => (
-                    <Link key={post.id} to={`/blog/${post.slug}`} className="reveal group flex flex-col gap-3 text-ink">
+                    <Link key={post.id} to={`/blog/${post.slug}`} className={`reveal group flex-col gap-3 text-ink ${i + 1 < visible ? "flex" : "hidden"}`}>
                       <Media post={post} index={i + 1} className="aspect-[3/2] w-full" />
                       <span className="text-sm text-muted-foreground">{formatCategory(post.category)} · {formatDate(post.published_at)}</span>
                       <strong className="text-lg leading-snug group-hover:text-brand-red">{post.title}</strong>
@@ -197,10 +184,9 @@ const Blog = () => {
                 </div>
               )}
 
-              {hasMore && (
+              {posts.length > visible && (
                 <div className="mt-12 flex justify-center">
-                  <button type="button" onClick={loadMore} disabled={loadingMore} className="flex h-[52px] items-center gap-2 rounded-xl border border-ink px-7 font-semibold text-ink disabled:opacity-60">
-                    {loadingMore && <Loader2 className="h-4 w-4 animate-spin" />}
+                  <button type="button" onClick={() => setVisible((v) => v + 12)} className="flex h-[52px] items-center gap-2 rounded-xl border border-ink px-7 font-semibold text-ink disabled:opacity-60">
                     {L("Më shumë artikuj", "Load more articles")}
                   </button>
                 </div>

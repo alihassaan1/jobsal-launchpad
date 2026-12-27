@@ -49,7 +49,7 @@ const Jobs = () => {
   const { user } = useAuth();
   const { language, t, L } = useLanguage();
   const { social_facebook: fbUrl } = useSocialLinks();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [searchTerm, setSearchTerm] = useState(searchParams.get("q") || "");
   const [category, setCategory] = useState(searchParams.get("category") || "all");
@@ -57,7 +57,13 @@ const Jobs = () => {
   const [jobTypes, setJobTypes] = useState<string[]>([]);
   const [salaryOnly, setSalaryOnly] = useState(false);
   const [sort, setSort] = useState<"newest" | "salary">("newest");
-  const [page, setPage] = useState(0);
+  const page = Math.max(0, (Number(searchParams.get("page")) || 1) - 1);
+  const pageSearch = (i: number) => {
+    const next = new URLSearchParams(searchParams);
+    if (i > 0) next.set("page", String(i + 1)); else next.delete("page");
+    return next.toString() ? `?${next}` : "";
+  };
+  const setPage = (i: number) => { if (i !== page) setSearchParams(new URLSearchParams(pageSearch(i)), { replace: true }); };
   const PAGE_SIZE = 10;
 
   const { data: jobs, isLoading } = useQuery({
@@ -124,7 +130,6 @@ const Jobs = () => {
           }
         />
         <meta name="keywords" content="job vacancies, jobs in albania, jobs in tirana, full time jobs, jobs hiring near me, albania jobs, pune shqiperi, job openings, job opportunities, vacancies albania, albania job apply, hiring in albania, job offers albania, english speaking jobs albania" />
-        <link rel="canonical" href="https://jobs.al/jobs" />
         <meta property="og:title" content={language === "sq" ? "Vende Pune në Shqipëri | Jobs.al" : "Job Openings in Albania | Jobs.al"} />
         <meta property="og:description" content="Browse and apply to hundreds of job openings & vacancies across Albania. Full-time, part-time & remote opportunities." />
         <meta property="og:url" content="https://jobs.al/jobs" />
@@ -266,17 +271,18 @@ const Jobs = () => {
             ) : pageJobs.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-border p-12 text-center text-lg text-muted-foreground">{t("jobs.noJobs")}</div>
             ) : (
-              pageJobs.map((job: any, index: number) => {
+              (jobs || []).map((job: any, index: number) => {
                 const color = avatarColor(job.companies?.name || job.title);
                 const salary = formatSalary(job);
                 return (
                   <Fragment key={job.id}>
-                    {index === 5 && <div className="my-1"><BannerSlot placement="jobs_list" /></div>}
-                    <button
-                      onClick={() => navigate(`/jobs/${job.slug}`)}
+                    {index === page * PAGE_SIZE + 5 && <div className="my-1"><BannerSlot placement="jobs_list" /></div>}
+                    <Link
+                      to={`/jobs/${job.slug}`}
                       className={cn(
                         "reveal jx-lift flex gap-4 rounded-2xl border border-border p-6 text-left",
-                        job.is_featured ? "bg-[#FFFDF7]" : "bg-white"
+                        job.is_featured ? "bg-[#FFFDF7]" : "bg-white",
+                        (index < page * PAGE_SIZE || index >= (page + 1) * PAGE_SIZE) && "hidden"
                       )}
                     >
                       <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-lg font-bold" style={{ background: color.bg, color: color.fg }}>
@@ -301,7 +307,7 @@ const Jobs = () => {
                         <Bookmark className="h-[18px] w-[18px] text-ink" />
                         <span className="whitespace-nowrap text-[13px] text-muted-foreground">{job.created_at ? timeAgo(job.created_at, L) : ""}</span>
                       </div>
-                    </button>
+                    </Link>
                   </Fragment>
                 );
               })
@@ -311,9 +317,9 @@ const Jobs = () => {
             {pageCount > 1 && (
               <nav aria-label={L("Faqet", "Pages")} className="mt-4 flex justify-center gap-2">
                 {Array.from({ length: pageCount }).map((_, i) => (
-                  <button
+                  <Link
                     key={i}
-                    onClick={() => setPage(i)}
+                    to={{ pathname: "/jobs", search: pageSearch(i) }}
                     aria-current={page === i ? "page" : undefined}
                     className={cn(
                       "flex h-11 w-11 items-center justify-center rounded-[10px] font-semibold",
@@ -321,12 +327,12 @@ const Jobs = () => {
                     )}
                   >
                     {i + 1}
-                  </button>
+                  </Link>
                 ))}
                 {page < pageCount - 1 && (
-                  <button onClick={() => setPage(page + 1)} className="flex h-11 items-center rounded-[10px] border border-border px-4 text-ink">
+                  <Link to={{ pathname: "/jobs", search: pageSearch(page + 1) }} className="flex h-11 items-center rounded-[10px] border border-border px-4 text-ink">
                     {L("Tjetra →", "Next →")}
-                  </button>
+                  </Link>
                 )}
               </nav>
             )}
