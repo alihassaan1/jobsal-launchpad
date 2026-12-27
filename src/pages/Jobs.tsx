@@ -286,7 +286,7 @@ const Jobs = () => {
                       )}
                     >
                       <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-lg font-bold" style={{ background: color.bg, color: color.fg }}>
-                        {initials(job.companies?.name)}
+                        <span translate="no">{initials(job.companies?.name)}</span>
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="mb-1 flex flex-wrap items-center gap-2.5">

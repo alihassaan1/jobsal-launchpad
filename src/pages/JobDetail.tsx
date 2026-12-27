@@ -244,7 +244,7 @@ const JobDetail = () => {
             </nav>
             <div className="flex flex-wrap items-start gap-6">
               <span aria-hidden="true" className="flex h-20 w-20 shrink-0 items-center justify-center rounded-[20px] border text-2xl font-bold" style={{ background: color.bg, color: color.fg, borderColor: "#D6E3F5" }}>
-                {initials(job.companies?.name)}
+                <span translate="no">{initials(job.companies?.name)}</span>
               </span>
               <div className="flex min-w-0 flex-1 basis-[420px] flex-col gap-2.5">
                 {job.companies?.slug ? (
@@ -335,7 +335,7 @@ const JobDetail = () => {
 
             <section className="reveal flex flex-wrap items-center gap-5 rounded-[20px] border border-border p-7">
               <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl font-bold" style={{ background: color.bg, color: color.fg }}>
-                {initials(job.companies?.name)}
+                <span translate="no">{initials(job.companies?.name)}</span>
               </span>
               <div className="flex min-w-0 flex-1 basis-[260px] flex-col gap-0.5">
                 <strong className="text-lg text-ink">{job.companies?.name}</strong>

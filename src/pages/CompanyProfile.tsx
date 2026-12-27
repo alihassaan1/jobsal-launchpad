@@ -1,7 +1,7 @@
 import { hasCompanyContent } from "@/lib/seoSlugs";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Link, useNavigate } from "@/lib/router";
+import { Link, useNavigate, Navigate } from "@/lib/router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { trackPageView } from "@/lib/pageView";
@@ -61,7 +61,13 @@ const CompanyProfile = () => {
     queryFn: async () => {
       const { data, error } = await supabase.from("companies_public").select("*").eq("slug", slug).maybeSingle();
       if (error) throw error;
-      return data;
+      if (data) return data;
+      // The URL may be a company's earlier address.
+      const { data: moved } = await (supabase as any).from("company_slug_redirects").select("company_id").eq("old_slug", slug).maybeSingle();
+      if (!moved) return null;
+      const { data: current, error: currentError } = await supabase.from("companies_public").select("*").eq("id", moved.company_id).maybeSingle();
+      if (currentError) throw currentError;
+      return current;
     },
     enabled: !!slug,
   });
@@ -211,6 +217,8 @@ const CompanyProfile = () => {
     );
   }
 
+  if (company.slug !== slug) return <Navigate to={`/companies/${company.slug}`} replace />;
+
   const c = colorFor(company.name);
   const nJobs = companyJobs?.length || 0;
   const meta = [company.industry, company.location, company.company_size ? L(`${company.company_size} punonjës`, `${company.company_size} employees`) : null].filter(Boolean).join(" · ");
@@ -305,7 +313,7 @@ const CompanyProfile = () => {
           {/* Identity row */}
           <div className="relative flex flex-wrap items-start gap-x-5 gap-y-3 px-2 sm:px-6">
             <span aria-hidden="true" className="-mt-12 flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-3xl border-4 border-white text-3xl font-bold shadow-[0_10px_30px_rgba(22,24,29,.12)]" style={{ background: c.bg, color: c.fg }}>
-              {company.logo_url ? <img src={company.logo_url} alt="" className="h-full w-full object-cover" /> : initials(company.name)}
+              {company.logo_url ? <img src={company.logo_url} alt="" className="h-full w-full object-cover" /> : <span translate="no">{initials(company.name)}</span>}
             </span>
             <div className="flex min-w-0 flex-1 basis-[300px] flex-col gap-1 sm:pt-3">
               <h1 className="m-0 flex flex-wrap items-center gap-2.5 font-display text-3xl tracking-[-1px] sm:text-4xl">
@@ -343,7 +351,7 @@ const CompanyProfile = () => {
 
           <nav aria-label={L("Seksionet e faqes", "Page sections")} className="mt-6 flex gap-6 overflow-x-auto border-b border-border [scrollbar-width:none]">
             {tabs.map((tab, i) => (
-              <a key={tab.href} href={tab.href} className={cn("whitespace-nowrap border-b-2 pb-3 text-[15px] font-semibold", i === 0 ? "border-brand-red text-ink" : "border-transparent text-ink-soft hover:text-ink")}>
+              <a key={tab.label} href={tab.href} className={cn("whitespace-nowrap border-b-2 pb-3 text-[15px] font-semibold", i === 0 ? "border-brand-red text-ink" : "border-transparent text-ink-soft hover:text-ink")}>
                 {tab.label}
               </a>
             ))}

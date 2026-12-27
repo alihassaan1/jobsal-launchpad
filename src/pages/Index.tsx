@@ -70,7 +70,7 @@ function JobRow({ job, showPostedDate }: { job: any; showPostedDate?: boolean })
         className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl font-bold"
         style={{ background: color.bg, color: color.fg }}
       >
-        {initials(job.companies?.name)}
+        <span translate="no">{initials(job.companies?.name)}</span>
       </span>
       <span className="min-w-0 flex-1">
         <strong className="block truncate text-[17px]">{job.title}</strong>
@@ -283,7 +283,7 @@ const Index = () => {
                       )}
                     >
                       <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl font-bold" style={{ background: color.bg, color: color.fg }}>
-                        {initials(job.companies?.name)}
+                        <span translate="no">{initials(job.companies?.name)}</span>
                       </span>
                       <span className="min-w-0 flex-1">
                         <strong className="block truncate text-base">{job.title}</strong>

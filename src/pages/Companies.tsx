@@ -185,7 +185,7 @@ const Companies = () => {
                     <Link key={company.id} to={`/companies/${company.slug}`} className={`reveal jx-lift flex-col gap-4 rounded-[20px] border border-border bg-white p-6 text-ink ${index < visible ? "flex" : "hidden"}`}>
                       <div className="flex items-center gap-3.5">
                         <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-lg font-bold" style={{ background: c.bg, color: c.fg }}>
-                          {company.logo_url ? <img src={company.logo_url} alt="" className="h-full w-full object-cover" /> : initials(company.name)}
+                          {company.logo_url ? <img src={company.logo_url} alt="" className="h-full w-full object-cover" /> : <span translate="no">{initials(company.name)}</span>}
                         </span>
                         <span className="flex min-w-0 flex-col gap-0.5">
                           <strong className="flex items-center gap-1.5 truncate text-lg">
