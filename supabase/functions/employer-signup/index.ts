@@ -15,7 +15,9 @@ const SignupBody = z.object({
   fullName: z.string().trim().min(1).max(120).optional(),
   full_name: z.string().trim().min(1).max(120).optional(),
   accountType: z.enum(["job_seeker", "employer"]).default("employer"),
-}).refine((body) => body.fullName || body.full_name, { message: "Full name is required" });
+  companyName: z.string().trim().min(2).max(120).optional(),
+}).refine((body) => body.fullName || body.full_name, { message: "Full name is required" })
+  .refine((body) => body.accountType !== "employer" || body.companyName, { message: "Company name is required" });
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -28,7 +30,10 @@ Deno.serve(async (req) => {
   let createdUserId: string | null = null;
   try {
     const parsed = SignupBody.safeParse(await req.json().catch(() => ({})));
-    if (!parsed.success) return json({ error: "Enter a valid name, email and password." }, 400);
+    if (!parsed.success) {
+      const noCompany = parsed.error.issues.some((i) => i.message === "Company name is required");
+      return json({ error: noCompany ? "Enter your company name." : "Enter a valid name, email and password." }, 400);
+    }
     const email = parsed.data.email.toLowerCase();
     const password = parsed.data.password;
     const fullName = (parsed.data.fullName || parsed.data.full_name || "").trim();
@@ -47,7 +52,7 @@ Deno.serve(async (req) => {
       email,
       password,
       email_confirm: false,
-      user_metadata: { full_name: fullName, account_type: accountType },
+      user_metadata: { full_name: fullName, account_type: accountType, ...(accountType === "employer" ? { company_name: parsed.data.companyName } : {}) },
     });
     createdUserId = data.user?.id ?? null;
 

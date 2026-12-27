@@ -1,3 +1,4 @@
+import { defaultCompanyDescription } from "@/lib/companySeo";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -147,6 +148,7 @@ const EmployerDashboard = () => {
     !company.name ||
     company.name.endsWith("(Draft)") ||
     !company.description ||
+    company.description === defaultCompanyDescription(company.name, "sq") ||
     !company.industry ||
     !company.location;
 

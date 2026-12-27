@@ -13,7 +13,7 @@ export default function SeoLinks() {
   // Site-wide fallbacks. Pages that set their own tags override these.
   const defaults = (
     <Helmet>
-      <meta name="description" content={"Albania Jobs. Find job vacancies in Albania. Browse jobs in Tirana, Berat, Durres and other cities, Post a free job or create your cv online with our AI resume builder. Jobs for foreigners too."} />
+      <meta name="description" content={"Find jobs in Albania: vacancies in Tirana, Durr\u00ebs, Berat and other cities, for locals and foreigners. Apply online and build a free CV on Jobs.al."} />
       <meta name="keywords" content={"Albania jobs, jobs in albania, jobs in tirana, cv shqip, job vacancies, pune shqiperi, pune ne tirane, albania job portal, al jobs, jobs al,"} />
       <meta property="og:title" content={"Jobs.al | Jobs in Albania, Job Vacancies and Career Portal"} />
       <meta property="og:description" content={"Albania's #1 job portal. Browse job vacancies in Tirana, Durres & all Albanian cities. Free AI resume builder included."} />

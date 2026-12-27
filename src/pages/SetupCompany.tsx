@@ -1,5 +1,6 @@
 import { R2ImageUpload } from "@/components/R2ImageUpload";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { defaultCompanyDescription } from "@/lib/companySeo";
 import { useNavigate, Navigate } from "@/lib/router";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -60,6 +61,32 @@ export default function SetupCompany() {
     phone: "",
     logo_url: ""
   });
+
+  // Start from what we already have (the company name given at signup, or an existing profile).
+  useEffect(() => {
+    if (!user?.id) return;
+    supabase
+      .from("companies")
+      .select("name, description, industry, company_size, location, website, email, phone, logo_url")
+      .eq("owner_id", user.id)
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!data) return;
+        const draft = data.name?.endsWith("(Draft)");
+        const generic = data.description === defaultCompanyDescription(data.name, "sq");
+        setFormData((prev) => {
+          const next = { ...prev };
+          (Object.keys(prev) as (keyof typeof prev)[]).forEach((key) => {
+            if (prev[key] || !data[key]) return;
+            if ((key === "name" && draft) || (key === "description" && generic)) return;
+            next[key] = data[key] as string;
+          });
+          return next;
+        });
+      });
+  }, [user?.id]);
 
   if (authLoading) {
     return <div className="min-h-screen bg-background" />;
@@ -262,7 +289,7 @@ export default function SetupCompany() {
                       type="button" 
                       className="w-full" 
                       onClick={() => setStep(2)}
-                      disabled={!formData.name.trim()}
+                      disabled={!formData.name.trim() || !formData.description.trim()}
                     >
                       Continue <ArrowRight className="w-4 h-4 ml-2" />
                     </Button>

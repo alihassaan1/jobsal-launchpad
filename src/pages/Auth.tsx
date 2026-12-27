@@ -26,6 +26,7 @@ const Auth = () => {
   const [registerName, setRegisterName] = useState('');
   const [accountType, setAccountType] = useState<'job_seeker' | 'employer'>(startsAsEmployer ? 'employer' : 'job_seeker');
   const [authTab, setAuthTab] = useState(startsAsEmployer ? 'register' : 'login');
+  const [companyName, setCompanyName] = useState('');
   const [loading, setLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [resettingPw, setResettingPw] = useState(false);
@@ -53,7 +54,7 @@ const Auth = () => {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    const { error, signedIn } = await signUp(registerEmail, registerPassword, registerName, accountType);
+    const { error, signedIn } = await signUp(registerEmail, registerPassword, registerName, accountType, companyName.trim());
     setLoading(false);
     if (!error) {
       if (signedIn) {
@@ -65,6 +66,7 @@ const Auth = () => {
       setRegisterEmail('');
       setRegisterPassword('');
       setRegisterName('');
+      setCompanyName('');
       setAuthTab('login');
     }
   };
@@ -249,6 +251,23 @@ const Auth = () => {
                     </Button>
                   </div>
                 </div>
+                {accountType === 'employer' && (
+                  <div className="space-y-2">
+                    <Label htmlFor="register-company">Company name</Label>
+                    <Input
+                      id="register-company"
+                      type="text"
+                      autoComplete="organization"
+                      placeholder="Your company"
+                      value={companyName}
+                      onChange={(e) => setCompanyName(e.target.value)}
+                      required
+                      minLength={2}
+                      maxLength={120}
+                      pattern=".*\S.*\S.*"
+                    />
+                  </div>
+                )}
                 <Button type="submit" className="w-full" disabled={loading}>
                   {loading ? 'Creating account...' : accountType === 'employer' ? 'Create Employer Account' : 'Create Account'}
                 </Button>

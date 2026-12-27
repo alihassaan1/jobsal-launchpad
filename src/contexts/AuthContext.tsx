@@ -10,7 +10,7 @@ interface AuthContextType {
   session: Session | null;
   userRole: UserRole | null;
   loading: boolean;
-  signUp: (email: string, password: string, fullName: string, accountType?: 'job_seeker' | 'employer') => Promise<{ error: any; signedIn?: boolean }>;
+  signUp: (email: string, password: string, fullName: string, accountType?: 'job_seeker' | 'employer', companyName?: string) => Promise<{ error: any; signedIn?: boolean }>;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   signInWithGoogle: () => Promise<void>;
   signInWithLinkedIn: () => Promise<void>;
@@ -84,10 +84,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  const signUp = async (email: string, password: string, fullName: string, accountType: 'job_seeker' | 'employer' = 'job_seeker') => {
+  const signUp = async (email: string, password: string, fullName: string, accountType: 'job_seeker' | 'employer' = 'job_seeker', companyName?: string) => {
     try {
       const { data, error } = await supabase.functions.invoke('employer-signup', {
-        body: { email, password, fullName, accountType },
+        body: { email, password, fullName, accountType, companyName: accountType === 'employer' ? companyName : undefined },
       });
 
       if (error || (data as any)?.error) {
