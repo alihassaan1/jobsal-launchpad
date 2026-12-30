@@ -55,6 +55,8 @@ import CompanyProfile from "./pages/CompanyProfile";
 import EmployerCompanyProfile from "./pages/EmployerCompanyProfile";
 import SetupCompany from "./pages/SetupCompany";
 import NotFound from "./pages/NotFound";
+import GoFacebook from "./pages/GoFacebook";
+import SocialClickTracker from "./components/SocialClickTracker";
 import AdminInvoices from "./pages/AdminInvoices";
 import EmployerAds from "./pages/EmployerAds";
 import JobCheckout from "./pages/JobCheckout";
@@ -73,6 +75,7 @@ const publicRoutes = (P: string) => (
   <>
               <Route path={P || "/"} element={<Index />} />
               <Route path={P + "/auth"} element={<Auth />} />
+              <Route path={P + "/go/facebook"} element={<GoFacebook />} />
               <Route path={P + "/auth/confirm"} element={<AuthConfirm />} />
               <Route path={P + "/reset-password"} element={<ResetPassword />} />
               <Route path={P + "/jobs"} element={<Jobs />} />
@@ -136,6 +139,7 @@ const App = () => (
           <ScrollToTop />
           <ImpersonationBanner />
           <SeoLinks />
+          <SocialClickTracker />
           <Routes>
             <Route path="/admin" element={<AdminLayout />}>
               <Route index element={<AdminDashboard />} />

@@ -13,12 +13,12 @@ function FbIcon({ size = 40 }: { size?: number }) {
 }
 
 /** Facebook follow card, used on the homepage, blog sidebar, and job pages. */
-export default function FacebookCard({ compact = false, className }: { compact?: boolean; className?: string }) {
+export default function FacebookCard({ compact = false, className, placement = "card" }: { compact?: boolean; className?: string; placement?: string }) {
   const { L } = useLanguage();
   const { social_facebook: fbUrl } = useSocialLinks();
   if (!fbUrl) return null;
   return (
-    <div className={cn("jx-lift relative flex flex-1 flex-col justify-center gap-3.5 overflow-hidden rounded-[20px] border border-border bg-white p-5", className)}>
+    <div data-fb-placement={placement} className={cn("jx-lift relative flex flex-1 flex-col justify-center gap-3.5 overflow-hidden rounded-[20px] border border-border bg-white p-5", className)}>
       <span aria-hidden="true" className="absolute -bottom-16 -right-11 h-[130px] w-[130px] rounded-full bg-[#EAF2FE]" />
       <div className="relative flex items-center gap-3">
         <FbIcon size={compact ? 32 : 40} />

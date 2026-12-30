@@ -233,7 +233,7 @@ const Jobs = () => {
             </div>
 
             {fbUrl && (
-            <div className="relative flex flex-col gap-3.5 overflow-hidden rounded-[20px] border border-border bg-white p-5">
+            <div data-fb-placement="jobs_sidebar" className="relative flex flex-col gap-3.5 overflow-hidden rounded-[20px] border border-border bg-white p-5">
               <span aria-hidden="true" className="absolute -bottom-16 -right-11 h-[130px] w-[130px] rounded-full bg-[#EAF2FE]" />
               <div className="relative flex items-center gap-3">
                 <Facebook className="h-10 w-10 shrink-0 rounded-full bg-[#1877F2] p-2 text-white" />

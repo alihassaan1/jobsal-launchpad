@@ -57,22 +57,32 @@ export async function loadSocialLinks(): Promise<Record<string, string>> {
   return links;
 }
 
+/**
+ * Facebook links in emails go through jobs.al/go/facebook, which counts the click
+ * (Admin > Analytics) and then opens the saved Facebook page.
+ * `email` names the template, so clicks can be split by email.
+ */
+export function trackedFacebookUrl(placement: "footer" | "fb_box", email?: string): string {
+  const e = email ? `&e=${encodeURIComponent(email.replace(/[^\w.-]/g, "").slice(0, 80))}` : "";
+  return `https://jobs.al/go/facebook?src=email&p=${placement}${e}`;
+}
+
 /** Fills the footer icons and the Facebook box from the saved social links. Unset links are left out. */
-export async function withSocialLinks(html: string): Promise<string> {
-  return fillSocialLinks(html, await loadSocialLinks());
+export async function withSocialLinks(html: string, email?: string): Promise<string> {
+  return fillSocialLinks(html, await loadSocialLinks(), email);
 }
 
 /** Same as withSocialLinks, with the links passed in (used for admin previews in the browser). */
-export function fillSocialLinks(html: string, links: Record<string, string>): string {
+export function fillSocialLinks(html: string, links: Record<string, string>, email?: string): string {
   const icons = SOCIAL_ORDER.filter(([k]) => safeUrl(links[k])).map(([k, img, label]) =>
-    `<td style="padding:0 5px;"><a href="${attr(links[k])}" style="text-decoration:none;"><img src="${EMAIL_ASSETS}/${img}.png" width="32" height="32" alt="${label}" style="display:block;width:32px;height:32px;border:0;border-radius:16px;background:#FFFFFF;"></a></td>`
+    `<td style="padding:0 5px;"><a href="${attr(k === "social_facebook" ? trackedFacebookUrl("footer", email) : links[k])}" style="text-decoration:none;"><img src="${EMAIL_ASSETS}/${img}.png" width="32" height="32" alt="${label}" style="display:block;width:32px;height:32px;border:0;border-radius:16px;background:#FFFFFF;"></a></td>`
   ).join("");
   let out = html.split(SOCIAL_SLOT).join(icons
     ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 18px;"><tr>${icons}</tr></table>`
     : "");
   const fb = safeUrl(links.social_facebook);
   if (fb) {
-    out = out.split(FACEBOOK_URL_TOKEN).join(attr(fb)).split(FB_BOX_START).join("").split(FB_BOX_END).join("");
+    out = out.split(FACEBOOK_URL_TOKEN).join(attr(trackedFacebookUrl("fb_box", email))).split(FB_BOX_START).join("").split(FB_BOX_END).join("");
   } else {
     out = out.replace(new RegExp(`${FB_BOX_START}[\\s\\S]*?${FB_BOX_END}`, "g"), "");
   }

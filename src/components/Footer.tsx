@@ -26,7 +26,7 @@ export default function Footer() {
       <div id="job-alert" className="reveal mx-auto max-w-[1240px] px-4 pb-16 pt-12 min-[640px]:px-6 lg:px-8 scroll-mt-20">
         <div className="flex flex-wrap items-stretch gap-5">
           <JobAlertCard className="min-w-0 flex-[999_1_560px]" />
-          <div className="flex flex-[1_1_300px]"><FacebookCard /></div>
+          <div className="flex flex-[1_1_300px]"><FacebookCard placement="footer_card" /></div>
         </div>
       </div>
 
@@ -69,7 +69,7 @@ export default function Footer() {
               <li><Link to="/blog" className="transition-colors hover:text-brand-red">{t('nav.blog')}</Link></li>
               {socials.social_facebook && (
                 <li>
-                  <a href={socials.social_facebook} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 transition-colors hover:text-brand-red">
+                  <a href={socials.social_facebook} data-fb-placement="footer_link" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 transition-colors hover:text-brand-red">
                     <Facebook className="h-4 w-4 text-[#1877F2]" /> Facebook
                   </a>
                 </li>
@@ -108,6 +108,7 @@ export default function Footer() {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={label}
+                    data-fb-placement={key === "social_facebook" ? "footer_icon" : undefined}
                     className="transition-colors hover:text-brand-red"
                   >
                     <Icon className="h-5 w-5" />

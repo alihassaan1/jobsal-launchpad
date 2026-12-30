@@ -374,7 +374,7 @@ const JobDetail = () => {
                 )}
               </form>
               {fbUrl && (
-              <div className="relative hidden flex-1 basis-[280px] overflow-hidden rounded-[20px] border border-border bg-white p-[22px] min-[1025px]:hidden lg:flex lg:flex-col lg:gap-3.5">
+              <div data-fb-placement="job_form_side" className="relative hidden flex-1 basis-[280px] overflow-hidden rounded-[20px] border border-border bg-white p-[22px] min-[1025px]:hidden lg:flex lg:flex-col lg:gap-3.5">
                 <span aria-hidden="true" className="absolute -bottom-16 -right-11 h-[130px] w-[130px] rounded-full bg-[#EAF2FE]" />
                 <div className="relative flex items-center gap-3">
                   <Facebook className="h-10 w-10 shrink-0 rounded-full bg-[#1877F2] p-2 text-white" />
@@ -422,7 +422,7 @@ const JobDetail = () => {
             <BannerSlot placement="job_detail_sidebar" />
 
             {fbUrl && (
-            <div className="relative flex flex-col gap-3.5 overflow-hidden rounded-[20px] border border-border bg-white p-[22px]">
+            <div data-fb-placement="job_sidebar" className="relative flex flex-col gap-3.5 overflow-hidden rounded-[20px] border border-border bg-white p-[22px]">
               <span aria-hidden="true" className="absolute -bottom-16 -right-11 h-[130px] w-[130px] rounded-full bg-[#EAF2FE]" />
               <div className="relative flex items-center gap-3">
                 <Facebook className="h-10 w-10 shrink-0 rounded-full bg-[#1877F2] p-2 text-white" />

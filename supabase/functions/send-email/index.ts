@@ -135,7 +135,7 @@ serve(async (req) => {
       from: "Jobs.al <info@jobs.al>",
       to: [to],
       subject: template.subject,
-      html: await withSocialLinks(template.html),
+      html: await withSocialLinks(template.html, templateSlug),
       ...(replyTo ? { reply_to: replyTo } : {}),
       ...(headers ? { headers } : {}),
     });

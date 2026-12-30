@@ -81,7 +81,7 @@ Deno.serve(async (req) => {
       content
       + p(`Nëse butoni nuk funksionon, hapni këtë lidhje / If the button does not work, open this link:<br><a href="${url}" style="color:#E9282B;word-break:break-all;">${url}</a>`, true),
       { preheader: action === "confirm" ? "Lidhja e re për konfirmimin e llogarisë suaj në Jobs.al." : "Lidhja për të ndryshuar fjalëkalimin tuaj në Jobs.al.", signOff: false },
-    ));
+    ), action === "confirm" ? "auth_confirm" : "auth_reset");
 
     const sent = await fetch("https://api.resend.com/emails", {
       method: "POST",

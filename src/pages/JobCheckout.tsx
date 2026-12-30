@@ -285,7 +285,7 @@ export default function JobCheckout() {
             <CardContent className="flex flex-col sm:flex-row gap-3 justify-center">
               <Button asChild><Link to={`/jobs/${job.slug}`}><ExternalLink className="h-4 w-4 mr-2" />{sq ? "Shiko punën" : "View the job"}</Link></Button>
               <Button variant="outline" asChild>
-                <a href={shareUrl} target="_blank" rel="noopener noreferrer"><Facebook className="h-4 w-4 mr-2" />{sq ? "Ndaje në Facebook" : "Share on Facebook"}</a>
+                <a href={shareUrl} data-fb-placement="checkout_share" target="_blank" rel="noopener noreferrer"><Facebook className="h-4 w-4 mr-2" />{sq ? "Ndaje në Facebook" : "Share on Facebook"}</a>
               </Button>
               <Button variant="ghost" onClick={() => navigate("/dashboard")}>{sq ? "Paneli" : "Dashboard"}</Button>
             </CardContent>

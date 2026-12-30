@@ -268,7 +268,7 @@ const BlogPost = () => {
               </span>
               <span className="flex-1" />
               <div className="flex items-center gap-2">
-                <button type="button" aria-label="Facebook" onClick={() => handleShare("facebook")} className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-border"><Facebook className="h-4 w-4" /></button>
+                <button type="button" aria-label="Facebook" data-fb-placement="blog_share" data-fb-kind="share" onClick={() => handleShare("facebook")} className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-border"><Facebook className="h-4 w-4" /></button>
                 <button type="button" aria-label="LinkedIn" onClick={() => handleShare("linkedin")} className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-border"><Linkedin className="h-4 w-4" /></button>
                 <button type="button" aria-label="WhatsApp" onClick={() => handleShare("whatsapp")} className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-border"><Share2 className="h-4 w-4" /></button>
                 <button type="button" onClick={copyLink} className="flex h-10 items-center rounded-[10px] border border-border px-3.5 text-sm font-semibold">{L("Kopjo lidhjen", "Copy link")}</button>
@@ -356,7 +356,7 @@ const BlogPost = () => {
 
           <aside className="flex max-w-[340px] flex-1 basis-[280px] flex-col gap-4 lg:sticky lg:top-24">
             {fbUrl && (
-            <div className="relative flex flex-col gap-3.5 overflow-hidden rounded-[20px] border border-border bg-white p-[22px]">
+            <div data-fb-placement="blog_sidebar" className="relative flex flex-col gap-3.5 overflow-hidden rounded-[20px] border border-border bg-white p-[22px]">
               <span aria-hidden="true" className="absolute -bottom-16 -right-11 h-[130px] w-[130px] rounded-full bg-[#EAF2FE]" />
               <div className="relative flex items-center gap-3">
                 <Facebook className="h-10 w-10 shrink-0 rounded-full bg-[#1877F2] p-2 text-white" />

@@ -81,7 +81,7 @@ Deno.serve(async (req) => {
       subject,
       message,
       jobLink: job_id ? `https://jobs.al/jobs?id=${job_id}` : null,
-    }));
+    }), "candidate_outreach");
 
     let emailStatus = "sent";
     let emailError: string | null = null;

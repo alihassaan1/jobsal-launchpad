@@ -55,7 +55,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   }, [language, isAdmin]);
 
   useEffect(() => {
-    if (pathname.startsWith('/admin') || isBot()) return;
+    if (pathname.startsWith('/admin') || pathname.startsWith('/go/') || isBot()) return;
     const pref = readPref();
     const wanted = pref ?? (looksAbroad() ? 'en' : null);
     if (!pref && wanted) savePref(wanted);

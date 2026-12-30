@@ -95,7 +95,7 @@ Deno.serve(async (req) => {
           + button("Konfirmo llogarinë / Confirm account", confirmationUrl)
           + p(`Nëse butoni nuk funksionon, hapni këtë lidhje / If the button does not work, open this link:<br><a href="${confirmationUrl}" style="color:#E9282B;word-break:break-all;">${confirmationUrl}</a>`, true),
           { preheader: "Konfirmoni emailin për të aktivizuar llogarinë tuaj në Jobs.al.", signOff: false },
-        )),
+        ), "signup_confirm"),
       }),
     });
     if (!emailResponse.ok) {

@@ -50,6 +50,64 @@ function Bars({ rows, tone = "red" }: { rows: Row[]; tone?: "red" | "ink" }) {
   );
 }
 
+const PLACEMENTS: Record<string, string> = {
+  footer_card: "Footer card", footer_link: "Footer link", footer_icon: "Footer icon", jobs_sidebar: "Jobs list sidebar",
+  job_sidebar: "Job page sidebar", job_form_side: "Job page, next to the form", blog_sidebar: "Blog post sidebar",
+  blog_share: "Blog post share button", checkout_share: "Job checkout share", card: "Facebook card", other: "Other links",
+  fb_box: "Email Facebook box", footer: "Email footer icon", link: "Direct link",
+};
+const EMAILS: Record<string, string> = {
+  auth_confirm: "New confirmation link", auth_reset: "Password reset", signup_confirm: "Sign-up confirmation", candidate_outreach: "Employer message to candidate",
+};
+const label = (map: Record<string, string>, k: string) => map[k] ?? k.replace(/[_-]+/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+type Click = { source: string; kind: string; placement: string; email?: string };
+function FacebookClicks({ days }: { days: number }) {
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["admin-fb-clicks", days],
+    queryFn: async () => {
+      const since = new Date(Date.now() - days * 86400_000).toISOString();
+      const out: Click[] = [];
+      for (let from = 0; from < 20000; from += 1000) {
+        const { data, error } = await supabase.from("analytics").select("event_data")
+          .eq("event_type", "social_click").gte("created_at", since).range(from, from + 999);
+        if (error) throw error;
+        (data ?? []).forEach((r: any) => out.push((r.event_data ?? {}) as Click));
+        if (!data || data.length < 1000) break;
+      }
+      return out;
+    },
+  });
+  const count = (rows: Click[], key: (c: Click) => string | undefined, map: Record<string, string>): Row[] => {
+    const m = new Map<string, number>();
+    rows.forEach((c) => { const k = key(c); if (k) m.set(k, (m.get(k) ?? 0) + 1); });
+    return [...m.entries()].map(([k, n]) => ({ name: label(map, k), n })).sort((a, b) => b.n - a.n);
+  };
+  const rows = data ?? [];
+  const follows = rows.filter((c) => c.kind !== "share");
+  const web = follows.filter((c) => c.source !== "email");
+  const mail = follows.filter((c) => c.source === "email");
+  const shares = rows.filter((c) => c.kind === "share");
+  return (
+    <Card>
+      <CardHead title="Facebook clicks" right={<span className="text-xs text-muted-foreground">clicks on links to the jobs.al Facebook page, counted since 30 Dec 2026</span>} />
+      {error ? <Empty title="Could not load clicks">{(error as Error).message}</Empty> : isLoading ? <p className="p-6 text-sm text-muted-foreground">Loading…</p> : !rows.length ? <Empty title="No Facebook clicks in this period yet" /> : (
+        <>
+          <div className="grid grid-cols-2 gap-3 border-b border-border p-5 sm:grid-cols-4">
+            {[["Follow clicks", follows.length], ["From the website", web.length], ["From emails", mail.length], ["Shares", shares.length]].map(([l, n]) => (
+              <div key={l as string} className="rounded-xl bg-[#F7F6F3] px-4 py-3"><div className="text-xs text-muted-foreground">{l}</div><div className="font-display text-2xl font-extrabold text-ink">{fmt(n as number)}</div></div>
+            ))}
+          </div>
+          <div className="grid gap-0 lg:grid-cols-2">
+            <div><p className="px-5 pt-4 text-sm font-semibold text-ink">Website, by place on the page</p><Bars rows={count(web, (c) => c.placement, PLACEMENTS).slice(0, 8)} /></div>
+            <div><p className="px-5 pt-4 text-sm font-semibold text-ink">Emails, by email</p><Bars rows={count(mail, (c) => c.email || "unknown", EMAILS).slice(0, 8)} tone="ink" /></div>
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}
+
 // Weeks (or months) with no sign-ups are missing from the data; show them as zero.
 function fillGaps(rows: Data["signups"], monthly: boolean) {
   if (rows.length < 2) return rows;
@@ -183,6 +241,8 @@ export default function AdminAnalytics() {
             <Card><CardHead title="Applications by field" />{isLoading ? null : <Bars rows={fields} />}</Card>
             <Card><CardHead title="Jobs posted by city" />{isLoading ? null : <Bars rows={cities} tone="ink" />}</Card>
           </div>
+
+          <FacebookClicks days={Number(period)} />
 
           <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
             <Card>
