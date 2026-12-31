@@ -91,13 +91,27 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       });
 
       if (error || (data as any)?.error) {
-        const message = (data as any)?.error || error?.message || 'Registration failed';
+        // A non-2xx reply puts the function's own message in the response body, not in error.message.
+        let message: string = (data as any)?.error || '';
+        if (!message && (error as any)?.context && typeof (error as any).context.json === 'function') {
+          message = await (error as any).context.clone().json().then((b: any) => b?.error || '').catch(() => '');
+        }
+        if (!message) message = 'Something went wrong. Please try again in a minute.';
         if (message.toLowerCase().includes('already registered')) {
           const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
           if (!signInError) {
             toast({ title: "Welcome back!", description: "You're signed in." });
             return { error: null, signedIn: true };
           }
+          if (/not confirmed/i.test(signInError.message)) {
+            // The account exists but was never confirmed: send a fresh link instead of a dead end.
+            const resendError = await sendAuthEmail("confirm", email);
+            toast(resendError
+              ? { title: "Confirm your email", description: "This email already has an account that isn't confirmed yet. Use \"Send a new confirmation link\" on the sign-in tab.", variant: "destructive" }
+              : { title: "Check your inbox", description: "This email already has an account. We sent you a new confirmation link: open it, then sign in." });
+            return { error: null, signedIn: false };
+          }
+          message = "This email already has an account. Sign in, or use \"Forgot password\" if you don't remember the password.";
         }
         toast({ title: "Registration failed", description: message, variant: "destructive" });
         return { error: error || new Error(message), signedIn: false };
