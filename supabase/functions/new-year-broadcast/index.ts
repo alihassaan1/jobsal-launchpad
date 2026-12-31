@@ -1,4 +1,4 @@
-// One-off New Year 2027 email to every confirmed jobs.al account (design: "Email · New Year 2027"
+// One-off New Year 2027 email to every jobs.al account (design: "Email · New Year 2027"
 // on the Jobs.al Redesign canvas). Started from Postgres with a single-use internal token.
 // Body: {"mode":"dry"} counts recipients, {"mode":"test","testTo":"a@b.c"} sends one copy,
 // {"mode":"send"} sends to everyone not yet sent. People who opted out of marketing emails are skipped,
@@ -98,14 +98,14 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const mode = body?.mode === "send" ? "send" : body?.mode === "test" ? "test" : "dry";
 
-  // Recipients: confirmed, not banned, not opted out, not already sent this email.
+  // Recipients: every account (confirmed or not, as Ali asked), not banned, not opted out, not already sent this email.
   const users: { id: string; email: string }[] = [];
   for (let page = 1; page < 50; page++) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
     if (error) return json({ error: "Could not list users" }, 500);
     for (const u of data.users) {
       const banned = u.banned_until && new Date(u.banned_until) > new Date();
-      if (u.email && u.email_confirmed_at && !banned && EMAIL_RE.test(u.email)) users.push({ id: u.id, email: u.email.toLowerCase() });
+      if (u.email && !banned && EMAIL_RE.test(u.email)) users.push({ id: u.id, email: u.email.toLowerCase() });
     }
     if (data.users.length < 1000) break;
   }
